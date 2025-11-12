@@ -53,6 +53,10 @@ const manifest = {
       js: ["content/all.iife.js"],
     },
     {
+      matches: ["https://www.chess.com/*"],
+      js: ["content/chess.iife.js"],
+    },
+    {
       matches: ["https://example.com/*"],
       js: ["content/example.iife.js"],
     },
