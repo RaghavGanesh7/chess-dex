@@ -18,7 +18,7 @@ const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
 const manifest = {
     manifest_version: 3,
     default_locale: "en",
-    name: "__MSG_extensionName__",
+    name: "ChessDex",
     browser_specific_settings: {
         gecko: {
             id: "example@example.com",
@@ -28,7 +28,7 @@ const manifest = {
     version: packageJson.version,
     description: "__MSG_extensionDescription__",
     host_permissions: ["<all_urls>"],
-    permissions: ["storage", "scripting", "tabs", "notifications", "sidePanel"],
+    permissions: ["storage", "scripting", "tabs", "notifications", "sidePanel", "activeTab"],
     options_page: "options/index.html",
     background: {
         service_worker: "background.js",
@@ -42,7 +42,7 @@ const manifest = {
         newtab: "new-tab/index.html",
     },
     icons: {
-        "128": "icon-128.png",
+        "128": "chess.png",
     },
     content_scripts: [
         {
@@ -56,9 +56,6 @@ const manifest = {
             resources: ["*.js", "*.css", "*.svg", "icon-128.png", "icon-34.png"],
             matches: ["*://*/*"],
         },
-    ],
-    side_panel: {
-        default_path: "side-panel/index.html",
-    },
+    ]
 };
 export default manifest;
