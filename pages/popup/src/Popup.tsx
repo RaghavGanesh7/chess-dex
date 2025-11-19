@@ -23,8 +23,8 @@ const Popup = () => {
 
   useEffect(() => {
 
-      const getCurrentTab = async () => {
-      const  queryOptions = { active: true, lastFocusedWindow: true };
+    const getCurrentTab = async () => {
+      const queryOptions = { active: true, lastFocusedWindow: true };
       // `tab` will either be a `tabs.Tab` instance or `undefined`.
       const [tab] = await chrome.tabs.query(queryOptions);
       return tab;
@@ -84,130 +84,148 @@ const Popup = () => {
   };
 
   return (
-    <div
-      className={cn(
-        "flex h-full min-h-[400px] w-[400px] flex-col p-4",
-        isLight ? "bg-white" : "bg-gray-900",
-      )}>
-      <header className="mb-4 text-center">
-        <h1 className={cn("text-2xl font-bold", isLight ? "text-gray-900" : "text-white")}>
-          ChessDex
-        </h1>
-        <p className={cn("text-sm", isLight ? "text-gray-600" : "text-gray-400")}>
-          Your companion in the world of chess
-        </p>
-      </header>
+    <div className="pokedex-container h-full min-h-[450px] w-[320px] p-2">
+      {/* Top Section: Camera and Lights */}
+      <div className="pokedex-top">
+        <div className="camera-lens"></div>
+        <div className="indicator-lights">
+          <div className="light red"></div>
+          <div className="light yellow"></div>
+          <div className="light green"></div>
+        </div>
+      </div>
 
-      {opponentData ? (
-        <div className="mb-4 flex-1 overflow-y-auto">
-          <div className="mb-4 text-center">
-            <h2 className={cn("text-lg font-semibold", isLight ? "text-gray-900" : "text-white")}>
-              Opponent: {opponentData.username}
-            </h2>
-            {opponentData.data?.profile?.avatar && (
-              <img
-                src={opponentData.data.profile.avatar}
-                alt="Opponent Avatar"
-                className="mx-auto mt-2 h-20 w-20 rounded-full"
-              />
-            )}
-            {opponentData.data?.stats && (
-              <div className={cn("mt-2 text-sm", isLight ? "text-gray-700" : "text-gray-300")}>
-                {opponentData.data.stats.chess_rapid?.last?.rating && (
-                  <p>Rapid: {opponentData.data.stats.chess_rapid.last.rating}</p>
-                )}
-                {opponentData.data.stats.chess_blitz?.last?.rating && (
-                  <p>Blitz: {opponentData.data.stats.chess_blitz.last.rating}</p>
-                )}
-                {opponentData.data.stats.chess_bullet?.last?.rating && (
-                  <p>Bullet: {opponentData.data.stats.chess_bullet.last.rating}</p>
+      {/* Screen Area */}
+      <div className="pokedex-screen-container">
+        <div className={cn("pokedex-screen", opponentData ? "active" : "")}>
+          {opponentData ? (
+            <div className="flex w-full flex-col items-center">
+              <div className="mb-2 flex items-center gap-2">
+                <h2 className="text-lg font-bold text-black">
+                  {opponentData.username}
+                </h2>
+                {opponentData.data?.profile?.country && (
+                  <span className="text-xs text-gray-700">
+                    ({opponentData.data.profile.country.slice(-2)})
+                  </span>
                 )}
               </div>
-            )}
-          </div>
 
-          {opponentData.data?.recentGames && opponentData.data.recentGames.length > 0 && (
-            <div className="mt-4">
-              <button
-                onClick={() => setShowGames(!showGames)}
-                className={cn(
-                  "mb-2 w-full rounded px-4 py-2 font-semibold",
-                  isLight
-                    ? "bg-green-500 text-white hover:bg-green-600"
-                    : "bg-green-700 text-white hover:bg-green-800",
-                )}>
-                {showGames ? "Hide" : "Show"} Recent Games ({opponentData.data.recentGames.length})
-              </button>
-
-              {showGames && (
-                <div className="space-y-2">
-                  <button
-                    onClick={copyAllPGNs}
-                    className={cn(
-                      "mb-2 w-full rounded px-3 py-1 text-sm font-semibold",
-                      isLight
-                        ? "bg-purple-500 text-white hover:bg-purple-600"
-                        : "bg-purple-700 text-white hover:bg-purple-800",
-                    )}>
-                    Copy All PGNs
-                  </button>
-
-                  <div className="max-h-64 space-y-2 overflow-y-auto">
-                    {opponentData.data.recentGames.map((game, index) => (
-                      <div
-                        key={game.uuid}
-                        className={cn(
-                          "rounded border p-2",
-                          isLight ? "border-gray-300 bg-gray-50" : "border-gray-700 bg-gray-800",
-                        )}>
-                        <div className={cn("text-xs", isLight ? "text-gray-700" : "text-gray-300")}>
-                          <p className="font-semibold">
-                            Game {index + 1} - {game.time_class}
-                          </p>
-                          <p>
-                            {game.white.username} vs {game.black.username}
-                          </p>
-                          <p>Date: {new Date(game.end_time * 1000).toLocaleDateString()}</p>
-                        </div>
-                        <button
-                          onClick={() => copyPGN(game.pgn)}
-                          className={cn(
-                            "mt-1 w-full rounded px-2 py-1 text-xs",
-                            isLight
-                              ? "bg-blue-400 text-white hover:bg-blue-500"
-                              : "bg-blue-600 text-white hover:bg-blue-700",
-                          )}>
-                          Copy PGN
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+              {opponentData.data?.profile?.avatar ? (
+                <img
+                  src={opponentData.data.profile.avatar}
+                  alt="Opponent Avatar"
+                  className="mb-4 h-24 w-24 border-4 border-gray-400 bg-white object-cover"
+                />
+              ) : (
+                <div className="mb-4 flex h-24 w-24 items-center justify-center border-4 border-gray-400 bg-white text-4xl">
+                  ?
                 </div>
               )}
+
+              <div className="w-full space-y-1 px-2">
+                {/* Stats as Progress Bars */}
+                <div className="stat-row">
+                  <span className="stat-label text-black">RAPID</span>
+                  <div className="stat-bar-container">
+                    <div
+                      className="stat-bar-fill"
+                      style={{ width: `${Math.min((opponentData.data.stats.chess_rapid?.last?.rating || 0) / 3000 * 100, 100)}%` }}
+                    ></div>
+                  </div>
+                  <span className="ml-1 text-xs font-bold text-black">{opponentData.data.stats.chess_rapid?.last?.rating || "N/A"}</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label text-black">BLITZ</span>
+                  <div className="stat-bar-container">
+                    <div
+                      className="stat-bar-fill"
+                      style={{ width: `${Math.min((opponentData.data.stats.chess_blitz?.last?.rating || 0) / 3000 * 100, 100)}%`, backgroundColor: '#ffcc00' }}
+                    ></div>
+                  </div>
+                  <span className="ml-1 text-xs font-bold text-black">{opponentData.data.stats.chess_blitz?.last?.rating || "N/A"}</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label text-black">BULLET</span>
+                  <div className="stat-bar-container">
+                    <div
+                      className="stat-bar-fill"
+                      style={{ width: `${Math.min((opponentData.data.stats.chess_bullet?.last?.rating || 0) / 3000 * 100, 100)}%`, backgroundColor: '#ff5500' }}
+                    ></div>
+                  </div>
+                  <span className="ml-1 text-xs font-bold text-black">{opponentData.data.stats.chess_bullet?.last?.rating || "N/A"}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center text-green-500">
+              <p className="mb-2 text-sm">SCANNING FOR OPPONENT...</p>
+              <p className="text-xs">Start a game on Chess.com</p>
             </div>
           )}
         </div>
-      ) : (
-        <p className={cn("mb-4 text-sm", isLight ? "text-gray-600" : "text-gray-400")}>
-          Start a game on chess.com to see opponent info
-        </p>
-      )}
+      </div>
 
-      <footer className="mt-auto flex flex-col gap-2 pt-4">
-        {isCurrentTabChessCom &&<button
-          onClick={openChessCom}
-          className={cn(
-            "w-full rounded px-4 py-2 font-semibold",
-            isLight
-              ? "bg-blue-500 text-white hover:bg-blue-600"
-              : "bg-blue-700 text-white hover:bg-blue-800",
-          )}>
-          Open Chess.com
-        </button>}
-        <ToggleButton>
-          {t("toggleTheme")} {isLight ? "🌙" : "☀️"}
-        </ToggleButton>
-      </footer>
+      {/* Controls Area */}
+      <div className="pokedex-controls mt-2 px-2">
+        <div className="d-pad">
+          <button className="d-pad-btn d-pad-up"></button>
+          <button className="d-pad-btn d-pad-right"></button>
+          <button className="d-pad-btn d-pad-down"></button>
+          <button className="d-pad-btn d-pad-left"></button>
+          <div className="d-pad-center"></div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {opponentData?.data?.recentGames && (
+            <button
+              onClick={() => setShowGames(!showGames)}
+              className="rounded bg-blue-500 px-2 py-1 text-xs font-bold text-white shadow-md active:translate-y-0.5"
+            >
+              {showGames ? "HIDE GAMES" : "SHOW GAMES"}
+            </button>
+          )}
+          {isCurrentTabChessCom && (
+            <button
+              onClick={openChessCom}
+              className="rounded bg-green-600 px-2 py-1 text-xs font-bold text-white shadow-md active:translate-y-0.5"
+            >
+              OPEN CHESS.COM
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Recent Games List (Overlay or separate section) */}
+      {showGames && opponentData?.data?.recentGames && (
+        <div className="absolute bottom-4 left-4 right-4 top-20 overflow-y-auto rounded border-2 border-gray-700 bg-white p-2 shadow-lg z-10">
+          <div className="mb-2 flex justify-between">
+            <h3 className="font-bold text-black">Recent Games</h3>
+            <button onClick={() => setShowGames(false)} className="text-red-500 font-bold">X</button>
+          </div>
+          <button
+            onClick={copyAllPGNs}
+            className="mb-2 w-full rounded bg-purple-600 px-2 py-1 text-xs font-bold text-white"
+          >
+            COPY ALL PGNs
+          </button>
+          <div className="space-y-2">
+            {opponentData.data.recentGames.map((game, index) => (
+              <div key={game.uuid} className="rounded border border-gray-300 bg-gray-100 p-2 text-xs text-black">
+                <p className="font-bold">Game {index + 1} - {game.time_class}</p>
+                <p>{game.white.username} vs {game.black.username}</p>
+                <p>{new Date(game.end_time * 1000).toLocaleDateString()}</p>
+                <button
+                  onClick={() => copyPGN(game.pgn)}
+                  className="mt-1 w-full rounded bg-blue-500 px-1 py-0.5 text-white hover:bg-blue-600"
+                >
+                  Copy PGN
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

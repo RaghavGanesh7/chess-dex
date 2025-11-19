@@ -1,3 +1,231 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Courier New', Courier, monospace;
+  /* Retro font */
+  background-color: transparent;
+}
+
+.pokedex-container {
+  background-color: #dc0a2d;
+  /* Pokedex Red */
+  border-radius: 15px;
+  box-shadow: inset -5px -5px 10px rgba(0, 0, 0, 0.2);
+  border: 2px solid #8b0000;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Top Section with Blue Light */
+.pokedex-top {
+  display: flex;
+  align-items: center;
+  padding-bottom: 5px;
+  border-bottom: 2px solid #8b0000;
+  margin-bottom: 5px;
+}
+
+.camera-lens {
+  width: 40px;
+  height: 40px;
+  background: radial-gradient(circle at 15px 15px, #5dc0ff, #0077ff);
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 0 10px #5dc0ff;
+  margin-right: 10px;
+}
+
+.indicator-lights {
+  display: flex;
+  gap: 5px;
+}
+
+.light {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.light.red {
+  background-color: #ff0000;
+}
+
+.light.yellow {
+  background-color: #ffff00;
+}
+
+.light.green {
+  background-color: #00ff00;
+}
+
+/* Screen Area */
+.pokedex-screen-container {
+  background-color: #dedede;
+  border-radius: 10px 10px 10px 30px;
+  padding: 10px;
+  border: 2px solid #8b0000;
+  margin-bottom: 5px;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.pokedex-screen {
+  background-color: #232323;
+  border-radius: 5px;
+  padding: 5px;
+  color: #fff;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #555;
+  flex-grow: 1;
+  opacity: 0;
+  animation: screenTurnOn 0.3s ease-out forwards;
+}
+
+@keyframes screenTurnOn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pokedex-screen.active {
+  background-color: #8bc34a;
+  /* Greenish screen */
+  color: #000;
+}
+
+/* Controls */
+.pokedex-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.d-pad {
+  width: 60px;
+  height: 60px;
+  position: relative;
+}
+
+.d-pad-btn {
+  position: absolute;
+  background-color: #222;
+  border: none;
+  width: 20px;
+  height: 20px;
+}
+
+.d-pad-up {
+  top: 0;
+  left: 20px;
+  border-radius: 5px 5px 0 0;
+}
+
+.d-pad-down {
+  bottom: 0;
+  left: 20px;
+  border-radius: 0 0 5px 5px;
+}
+
+.d-pad-left {
+  top: 20px;
+  left: 0;
+  border-radius: 5px 0 0 5px;
+}
+
+.d-pad-right {
+  top: 20px;
+  right: 0;
+  border-radius: 0 5px 5px 0;
+}
+
+.d-pad-center {
+  top: 20px;
+  left: 20px;
+  width: 20px;
+  height: 20px;
+  background-color: #222;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.action-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #222;
+  cursor: pointer;
+  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.action-btn:active {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.btn-a {
+  background-color: #222;
+}
+
+.btn-b {
+  background-color: #222;
+}
+
+/* Stats Bars */
+.stat-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 5px;
+}
+
+.stat-label {
+  width: 60px;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.stat-bar-container {
+  flex-grow: 1;
+  background-color: #eee;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid #999;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  background-color: #3b4cca;
+  /* Pokemon Blue */
+  width: 0;
+  /* Start at 0 for animation */
+  animation: fillBar 1s ease-out forwards;
+}
+
+@keyframes fillBar {
+  from {
+    width: 0;
+  }
+}
+
 .App {
   position: absolute;
   top: 0;
