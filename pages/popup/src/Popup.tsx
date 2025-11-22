@@ -8,6 +8,7 @@ import { exampleThemeStorage } from "@extension/storage";
 import { ErrorDisplay, LoadingSpinner } from "@extension/ui";
 import { useEffect, useState } from "react";
 import type { ChessComPlayerData } from "../../../services/apiService";
+import { analyzeGames, PlayerAnalysis } from "../../../services/pgnAnalysisService";
 
 const Popup = () => {
   const { isLight } = useStorage(exampleThemeStorage);
@@ -16,6 +17,8 @@ const Popup = () => {
     username: string;
     data: ChessComPlayerData;
   } | null>(null);
+
+  const [analysis, setAnalysis] = useState<PlayerAnalysis | null>(null);
 
   const [showGames, setShowGames] = useState(false);
   const [isCurrentTabChessCom, setIsCurrentTabChessCom] = useState(false);
@@ -35,8 +38,12 @@ const Popup = () => {
       chrome.storage.local.get(["currentOpponent"], result => {
         if (result.currentOpponent) {
           setOpponentData(result.currentOpponent);
+          if (result.currentOpponent.data.recentGames) {
+            setAnalysis(analyzeGames(result.currentOpponent.data.recentGames, result.currentOpponent.username));
+          }
         } else {
           setOpponentData(null);
+          setAnalysis(null);
         }
       });
     };
@@ -45,7 +52,13 @@ const Popup = () => {
 
     const listener = (changes: { [key: string]: chrome.storage.StorageChange }) => {
       if (changes.currentOpponent) {
-        setOpponentData(changes.currentOpponent.newValue || null);
+        const newData = changes.currentOpponent.newValue;
+        setOpponentData(newData || null);
+        if (newData && newData.data.recentGames) {
+          setAnalysis(analyzeGames(newData.data.recentGames, newData.username));
+        } else {
+          setAnalysis(null);
+        }
       }
     };
 
@@ -127,6 +140,31 @@ const Popup = () => {
               <label>BULLET</label>
               <div className="retro-input">
                 {opponentData?.data?.stats.chess_bullet?.last?.rating || "N/A"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Analysis Section */}
+        <div className="section analysis-section">
+          <div className="section-label">ANALYSIS</div>
+          <div className="stats-grid">
+            <div className="stat-group">
+              <label>PLAYSTYLE</label>
+              <div className="retro-input small-text">
+                {analysis?.playstyle || "N/A"}
+              </div>
+            </div>
+            <div className="stat-group">
+              <label>OPENING</label>
+              <div className="retro-input small-text" title={analysis?.mostPlayedOpening}>
+                {analysis?.mostPlayedOpening || "N/A"}
+              </div>
+            </div>
+            <div className="stat-group">
+              <label>WIN RATE</label>
+              <div className="retro-input small-text">
+                {analysis ? `${Math.round(analysis.winRate.total)}%` : "N/A"}
               </div>
             </div>
           </div>

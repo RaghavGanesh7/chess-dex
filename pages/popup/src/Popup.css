@@ -61,6 +61,16 @@ body {
   font-weight: bold;
 }
 
+/* Scroll Container */
+.content-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* Main Layout */
 .main-layout {
   display: flex;
@@ -197,6 +207,43 @@ body {
   font-size: 0.6rem;
   color: var(--retro-text);
   font-weight: bold;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-group label {
+  font-size: 0.5rem;
+  color: #666;
+  font-weight: bold;
+}
+
+.retro-input {
+  background-color: #fff;
+  border: 2px solid var(--retro-border);
+  padding: 6px 4px;
+  font-size: 0.7rem;
+  color: var(--retro-text);
+  font-weight: bold;
+  text-align: center;
+  box-shadow: 2px 2px 0px var(--retro-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-input.small-text {
+  font-size: 0.55rem;
+  padding: 6px 2px;
 }
 
 .retro-value {
