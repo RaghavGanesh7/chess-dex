@@ -1,26 +1,39 @@
 import { Chess } from 'chess.js';
 import { ChessComGame } from './apiService';
+import { OPENINGS } from './openings';
 
 export interface PlayerAnalysis {
   totalGames: number;
+  gamesAsWhite: number;
+  gamesAsBlack: number;
   winRate: {
     white: number;
     black: number;
     total: number;
   };
+  drawRate: number;
+  lossRate: number;
   playstyle: 'Aggressive' | 'Defensive' | 'Positional' | 'Balanced';
   mostPlayedOpening: string;
   averageMoves: number;
+  longestGame: number;
+  shortestGame: number;
 }
 
 export const analyzeGames = (games: ChessComGame[], username: string): PlayerAnalysis => {
   if (!games || games.length === 0) {
     return {
       totalGames: 0,
+      gamesAsWhite: 0,
+      gamesAsBlack: 0,
       winRate: { white: 0, black: 0, total: 0 },
+      drawRate: 0,
+      lossRate: 0,
       playstyle: 'Balanced',
       mostPlayedOpening: 'N/A',
       averageMoves: 0,
+      longestGame: 0,
+      shortestGame: 0,
     };
   }
 
@@ -31,6 +44,10 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
   let totalMoves = 0;
   let aggressiveGames = 0;
   let defensiveGames = 0;
+  let draws = 0;
+  let losses = 0;
+  let longestGame = 0;
+  let shortestGame = Infinity;
   
   const openings: { [key: string]: number } = {};
 
@@ -56,16 +73,34 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     // Moves
     const history = chess.history();
     totalMoves += history.length;
-
-    // Opening (First 3 moves or PGN header if available)
-    // Chess.js doesn't give ECO directly unless in header.
-    // We'll try to get it from header or construct a simple string.
-    const eco = chess.header()['ECO'];
-    let openingName = eco || 'Unknown';
     
-    // If no ECO, maybe use first few moves string
-    if (!eco && history.length >= 2) {
-        openingName = history.slice(0, 4).join(' ');
+    // Track longest and shortest games
+    longestGame = Math.max(longestGame, history.length);
+    shortestGame = Math.min(shortestGame, history.length);
+    
+    // Track draws and losses
+    const playerResult = isWhite ? game.white.result : game.black.result;
+    if (playerResult === 'agreed' || playerResult === 'repetition' || playerResult === 'stalemate' || playerResult === 'insufficient') {
+      draws++;
+    } else if (playerResult !== 'win') {
+      losses++;
+    }
+
+    // Opening (Algebraic Notation)
+    let openingName = 'Unknown';
+    const moveString = history.join(' ');
+
+    // Try to match against known openings to get the canonical move sequence
+    for (const key of Object.keys(OPENINGS)) {
+      if (moveString.startsWith(key)) {
+        openingName = key;
+        break;
+      }
+    }
+
+    // Fallback to first 4 moves if no known opening found
+    if (openingName === 'Unknown' && history.length > 0) {
+      openingName = history.slice(0, 4).join(' ');
     }
     
     if (openingName !== 'Unknown') {
@@ -99,6 +134,7 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     if (count > maxOpeningCount) {
       maxOpeningCount = count;
       mostPlayedOpening = opening;
+      console.log(mostPlayedOpening);
     }
   }
 
@@ -114,13 +150,19 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
 
   return {
     totalGames: games.length,
+    gamesAsWhite: whiteGames,
+    gamesAsBlack: blackGames,
     winRate: {
       white: whiteGames ? (whiteWins / whiteGames) * 100 : 0,
       black: blackGames ? (blackWins / blackGames) * 100 : 0,
       total: ((whiteWins + blackWins) / games.length) * 100,
     },
+    drawRate: (draws / games.length) * 100,
+    lossRate: (losses / games.length) * 100,
     playstyle,
     mostPlayedOpening,
     averageMoves: Math.round(totalMoves / games.length),
+    longestGame,
+    shortestGame: shortestGame === Infinity ? 0 : shortestGame,
   };
 };

@@ -36,16 +36,12 @@ const manifest = {
     },
     action: {
         default_popup: "popup/index.html",
-        default_icon: "icon-34.png",
+        default_icon: "chessDex.png",
     },
     icons: {
-        "128": "icon-128.png",
+        "128": "chessDex.png",
     },
     content_scripts: [
-        {
-            matches: ["http://*/*", "https://*/*", "<all_urls>"],
-            js: ["content/all.iife.js"],
-        },
         {
             matches: ["https://www.chess.com/*"],
             js: ["content/chess.iife.js"],
@@ -58,7 +54,7 @@ const manifest = {
     devtools_page: "devtools/index.html",
     web_accessible_resources: [
         {
-            resources: ["*.js", "*.css", "*.svg", "icon-128.png", "icon-34.png"],
+            resources: ["*.js", "*.css", "*.svg", "chessDex.png"],
             matches: ["*://*/*"],
         },
     ],

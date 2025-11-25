@@ -1,6 +1,6 @@
 import { fetchChessComPlayer } from '@src/chess-service';
 
-console.log('[ChessDex] Chess.com content script loaded');
+
 
 // Function to extract username from the page
 function getOpponentUsername(): string | null {
@@ -11,7 +11,7 @@ function getOpponentUsername(): string | null {
 
   if (usernameElement) {
     const username = usernameElement.textContent?.trim();
-    console.log('[ChessDex] Found opponent username:', username);
+
     return username || null;
   }
 
@@ -26,21 +26,18 @@ function getOpponentUsername(): string | null {
     const element = document.querySelector(selector);
     if (element) {
       const username = element.textContent?.trim();
-      console.log(
-        '[ChessDex] Found opponent username (alternative):',
-        username
-      );
+
       return username || null;
     }
   }
 
-  console.log('[ChessDex] Username element not found');
+
   return null;
 }
 
 // Function to detect when a game starts
 function onGameStart(): void {
-  console.log('[ChessDex] Game started! Fetching opponent data...');
+
 
   const username = getOpponentUsername();
 
@@ -48,7 +45,7 @@ function onGameStart(): void {
     // Fetch user information from Chess.com API
     void fetchChessComPlayer(username)
       .then((data) => {
-        console.log('[ChessDex] Player data received:', data);
+
         // Store the data or send it to the extension popup
         chrome.storage.local.set({
           currentOpponent: {
@@ -106,7 +103,7 @@ new MutationObserver(() => {
   const currentUrl = location.href;
   if (currentUrl !== lastUrl) {
     lastUrl = currentUrl;
-    console.log('[ChessDex] URL changed:', currentUrl);
+
     setupGameObserver();
   }
 }).observe(document.body, { childList: true, subtree: true });

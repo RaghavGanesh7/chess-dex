@@ -2,10 +2,9 @@ import 'webextension-polyfill';
 import { exampleThemeStorage } from '@extension/storage';
 
 exampleThemeStorage.get().then((theme) => {
-  console.log('theme', theme);
 });
 
-console.log('Background loaded');
+
 
 // Track which tabs have already triggered the side panel
 const triggeredTabs = new Set<number>();
@@ -34,9 +33,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     // Only clear the opponent data if no chess.com tabs remain
     if (!hasChessComTab) {
       chrome.storage.local.remove('currentOpponent');
-      console.log(
-        '[ChessDex] Cleared opponent data - no chess.com tabs remaining'
-      );
+
     }
   }
 });
@@ -56,7 +53,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       active: true,
       lastFocusedWindow: true,
     });
-    console.log('activeTab', activeTab);
+
     return activeTab[0]?.url?.includes('chess.com');
   }
   return false;
