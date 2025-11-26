@@ -344,3 +344,46 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--retro-secondary);
 }
+
+/* Landing Screen */
+.landing-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.landing-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.landing-icon {
+  font-size: 3rem;
+  filter: grayscale(100%);
+  opacity: 0.8;
+}
+
+.landing-title {
+  font-size: 0.8rem;
+  color: var(--retro-text);
+  font-weight: bold;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.landing-subtitle {
+  font-size: 0.5rem;
+  color: #aaa;
+  line-height: 1.4;
+  max-width: 180px;
+}
+
+.landing-btn {
+  margin-top: 8px;
+  width: auto;
+  padding: 8px 16px;
+}

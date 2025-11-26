@@ -86,6 +86,34 @@ const Popup = () => {
     }
   };
 
+  // Landing screen when not on chess.com
+  if (!isCurrentTabChessCom) {
+    return (
+      <div className="popup-container">
+        {/* Header */}
+        <div className="header">
+          <div className="header-title">ChessDex</div>
+        </div>
+
+        <div className="landing-screen">
+          <div className="landing-content">
+            <div className="landing-icon">♟️</div>
+            <div className="landing-title">VISIT CHESS.COM</div>
+            <div className="landing-subtitle">
+              Open Chess.com to analyze opponents
+            </div>
+            <button onClick={openChessCom} className="retro-btn primary landing-btn">
+              GO TO CHESS.COM
+            </button>
+          </div>
+        </div>
+
+        <div className="scanline"></div>
+      </div>
+    );
+  }
+
+  // Normal stats view when on chess.com
   return (
     <div className="popup-container">
       {/* Header */}
@@ -220,11 +248,6 @@ const Popup = () => {
             {opponentData?.data?.recentGames && (
               <button onClick={() => setShowGames(!showGames)} className="retro-btn">
                 {showGames ? "HIDE GAMES" : "SHOW GAMES"}
-              </button>
-            )}
-            {isCurrentTabChessCom && (
-              <button onClick={openChessCom} className="retro-btn primary">
-                OPEN SITE
               </button>
             )}
           </div>
