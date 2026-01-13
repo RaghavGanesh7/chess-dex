@@ -1,17 +1,14 @@
 import "@src/Popup.css";
 import {
-  useStorage,
   withErrorBoundary,
   withSuspense,
 } from "@extension/shared";
-import { exampleThemeStorage } from "@extension/storage";
 import { ErrorDisplay, LoadingSpinner } from "@extension/ui";
 import { useEffect, useState } from "react";
 import type { ChessComPlayerData } from "../../../services/apiService";
 import { analyzeGames, PlayerAnalysis } from "../../../services/pgnAnalysisService";
 
 const Popup = () => {
-  const { isLight } = useStorage(exampleThemeStorage);
 
   const [opponentData, setOpponentData] = useState<{
     username: string;
@@ -270,7 +267,7 @@ const Popup = () => {
             COPY ALL PGNs
           </button>
           <div className="games-list">
-            {opponentData.data.recentGames.map((game, index) => (
+            {opponentData.data.recentGames.map((game) => (
               <div key={game.uuid} className="game-item">
                 <div className="game-header">
                   <span className="game-type">{game.time_class.toUpperCase()}</span>

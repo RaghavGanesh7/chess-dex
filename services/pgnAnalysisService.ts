@@ -20,7 +20,10 @@ export interface PlayerAnalysis {
   shortestGame: number;
 }
 
-export const analyzeGames = (games: ChessComGame[], username: string): PlayerAnalysis => {
+export const analyzeGames = (
+  games: ChessComGame[],
+  username: string
+): PlayerAnalysis => {
   if (!games || games.length === 0) {
     return {
       totalGames: 0,
@@ -48,10 +51,10 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
   let losses = 0;
   let longestGame = 0;
   let shortestGame = Infinity;
-  
+
   const openings: { [key: string]: number } = {};
 
-  games.forEach(game => {
+  games.forEach((game) => {
     const chess = new Chess();
     try {
       chess.loadPgn(game.pgn);
@@ -61,7 +64,8 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     }
 
     // Win Rate
-    const isWhite = game.white.username.toLowerCase() === username.toLowerCase();
+    const isWhite =
+      game.white.username.toLowerCase() === username.toLowerCase();
     if (isWhite) {
       whiteGames++;
       if (game.white.result === 'win') whiteWins++;
@@ -73,14 +77,19 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     // Moves
     const history = chess.history();
     totalMoves += history.length;
-    
+
     // Track longest and shortest games
     longestGame = Math.max(longestGame, history.length);
     shortestGame = Math.min(shortestGame, history.length);
-    
+
     // Track draws and losses
     const playerResult = isWhite ? game.white.result : game.black.result;
-    if (playerResult === 'agreed' || playerResult === 'repetition' || playerResult === 'stalemate' || playerResult === 'insufficient') {
+    if (
+      playerResult === 'agreed' ||
+      playerResult === 'repetition' ||
+      playerResult === 'stalemate' ||
+      playerResult === 'insufficient'
+    ) {
       draws++;
     } else if (playerResult !== 'win') {
       losses++;
@@ -102,9 +111,9 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     if (openingName === 'Unknown' && history.length > 0) {
       openingName = history.slice(0, 4).join(' ');
     }
-    
+
     if (openingName !== 'Unknown') {
-        openings[openingName] = (openings[openingName] || 0) + 1;
+      openings[openingName] = (openings[openingName] || 0) + 1;
     }
 
     // Playstyle Heuristics
@@ -113,17 +122,23 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
     // Short win = Aggressive?
     // Long draw = Defensive?
     // This is very rough.
-    
+
     // Better heuristic: Check for early queen moves, gambits (sacrifices), or opposite side castling? Too complex for now.
     // Let's stick to game length + result type.
-    
+
     const moveCount = history.length;
-    const isWin = (isWhite && game.white.result === 'win') || (!isWhite && game.black.result === 'win');
-    
+    const isWin =
+      (isWhite && game.white.result === 'win') ||
+      (!isWhite && game.black.result === 'win');
+
     if (moveCount < 25 && isWin) {
-        aggressiveGames++;
-    } else if (moveCount > 60 || game.white.result === 'agreed' || game.white.result === 'repetition') {
-        defensiveGames++;
+      aggressiveGames++;
+    } else if (
+      moveCount > 60 ||
+      game.white.result === 'agreed' ||
+      game.white.result === 'repetition'
+    ) {
+      defensiveGames++;
     }
   });
 
@@ -145,7 +160,7 @@ export const analyzeGames = (games: ChessComGame[], username: string): PlayerAna
   } else if (defensiveGames > games.length * 0.3) {
     playstyle = 'Defensive';
   } else if (totalMoves / games.length > 40) {
-      playstyle = 'Positional';
+    playstyle = 'Positional';
   }
 
   return {

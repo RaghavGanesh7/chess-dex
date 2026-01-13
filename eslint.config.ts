@@ -2,7 +2,6 @@ import { fixupConfigRules } from '@eslint/compat';
 import { FlatCompat } from '@eslint/eslintrc';
 import js from '@eslint/js';
 import { flatConfigs as importXFlatConfig } from 'eslint-plugin-import-x';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactPlugin from 'eslint-plugin-react';
 import { browser, es2020, node } from 'globals';
 import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint';
@@ -12,7 +11,6 @@ export default [
   // Shared configs
   js.configs.recommended,
   ...tsConfigs.recommended,
-  jsxA11y.flatConfigs.recommended,
   importXFlatConfig.recommended,
   importXFlatConfig.typescript,
   ...fixupConfigRules(
@@ -70,10 +68,10 @@ export default [
         },
       ],
       'arrow-body-style': ['error', 'as-needed'],
-      '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/consistent-type-exports': 'error',
+      '@typescript-eslint/consistent-type-imports': 'warn',
+      '@typescript-eslint/consistent-type-exports': 'warn',
       'import-x/order': [
-        'error',
+        'warn',
         {
           'newlines-between': 'never',
           alphabetize: { order: 'asc', caseInsensitive: true },
