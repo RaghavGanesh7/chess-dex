@@ -1,12 +1,16 @@
 import "@src/Popup.css";
+import { fetchChessComRecentGames } from "../../../services/apiService";
+import { analyzeGame } from "../../../services/engineAnalysisService";
+import { analyzeGames } from "../../../services/pgnAnalysisService";
 import {
   withErrorBoundary,
   withSuspense,
 } from "@extension/shared";
 import { ErrorDisplay, LoadingSpinner } from "@extension/ui";
 import { useEffect, useState } from "react";
-import type { ChessComPlayerData } from "../../../services/apiService";
-import { analyzeGames, PlayerAnalysis } from "../../../services/pgnAnalysisService";
+import type { ChessComPlayerData, ChessComGame } from "../../../services/apiService";
+import type { GameAnalysisResult } from "../../../services/engineAnalysisService";
+import type { PlayerAnalysis } from "../../../services/pgnAnalysisService";
 
 const Popup = () => {
 
@@ -20,6 +24,44 @@ const Popup = () => {
   const [showGames, setShowGames] = useState(false);
   const [isCurrentTabChessCom, setIsCurrentTabChessCom] = useState(false);
 
+  // Game analysis state
+  const [gameAnalysis, setGameAnalysis] = useState<GameAnalysisResult | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState({ current: 0, total: 0 });
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+
+  const [myUsername, setMyUsername] = useState<string | null>(null);
+  const [myRecentGames, setMyRecentGames] = useState<ChessComGame[]>([]);
+  const [isLoadingMyGames, setIsLoadingMyGames] = useState(false);
+
+  // Get the last game the user played (first game in their recent games)
+  const lastGame = myRecentGames.length > 0 ? myRecentGames[0] : null;
+
+  // Determine user's color in the last game (user is the one NOT the opponent)
+  const getUserColorInGame = () => {
+    if (!lastGame) return null;
+
+    // If we have myUsername, use it to determine color
+    if (myUsername) {
+      if (lastGame.white.username.toLowerCase() === myUsername.toLowerCase()) return 'white';
+      if (lastGame.black.username.toLowerCase() === myUsername.toLowerCase()) return 'black';
+    }
+
+    // Fallback: assume user is NOT the opponent we are looking at
+    if (opponentData) {
+      const opponentUsername = opponentData.username.toLowerCase();
+      if (lastGame.white.username.toLowerCase() === opponentUsername) {
+        return 'black'; // User played as black
+      } else {
+        return 'white'; // User played as white
+      }
+    }
+
+    return 'white'; // Default fallback
+  };
+
+  const userColorInLastGame = getUserColorInGame();
+
   useEffect(() => {
     const getCurrentTab = async () => {
       const queryOptions = { active: true, lastFocusedWindow: true };
@@ -32,7 +74,10 @@ const Popup = () => {
     });
 
     const loadOpponentData = () => {
-      chrome.storage.local.get(["currentOpponent"], result => {
+      chrome.storage.local.get(["currentOpponent", "myUsername"], result => {
+        if (result.myUsername) {
+          setMyUsername(result.myUsername);
+        }
         if (result.currentOpponent) {
           setOpponentData(result.currentOpponent);
           if (result.currentOpponent.data.recentGames) {
@@ -48,6 +93,9 @@ const Popup = () => {
     loadOpponentData();
 
     const listener = (changes: { [key: string]: chrome.storage.StorageChange }) => {
+      if (changes.myUsername) {
+        setMyUsername(changes.myUsername.newValue || null);
+      }
       if (changes.currentOpponent) {
         const newData = changes.currentOpponent.newValue;
         setOpponentData(newData || null);
@@ -56,6 +104,9 @@ const Popup = () => {
         } else {
           setAnalysis(null);
         }
+        // Reset analysis when opponent changes
+        setGameAnalysis(null);
+        setAnalysisError(null);
       }
     };
 
@@ -65,6 +116,51 @@ const Popup = () => {
       chrome.storage.onChanged.removeListener(listener);
     };
   }, []);
+
+  // Fetch user's recent games when myUsername is available
+  useEffect(() => {
+    if (!myUsername) {
+      setMyRecentGames([]);
+      return;
+    }
+
+    const fetchMyGames = async () => {
+      setIsLoadingMyGames(true);
+      try {
+        const games = await fetchChessComRecentGames(myUsername, 10);
+        setMyRecentGames(games);
+      } catch (error) {
+        console.error('[ChessDex] Failed to fetch user games:', error);
+        setMyRecentGames([]);
+      } finally {
+        setIsLoadingMyGames(false);
+      }
+    };
+
+    fetchMyGames();
+  }, [myUsername]);
+
+  const startAnalysis = async () => {
+    if (!lastGame || !userColorInLastGame) return;
+
+    setIsAnalyzing(true);
+    setAnalysisError(null);
+    setGameAnalysis(null);
+
+    try {
+      const result = await analyzeGame(
+        lastGame.pgn,
+        userColorInLastGame,
+        (current, total) => setAnalysisProgress({ current, total })
+      );
+      setGameAnalysis(result);
+    } catch (error) {
+      console.error('[ChessDex] Analysis error:', error);
+      setAnalysisError(error instanceof Error ? error.message : 'Analysis failed');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   const openChessCom = () => {
     chrome.tabs.create({ url: "https://www.chess.com" });
@@ -80,6 +176,19 @@ const Popup = () => {
         .map((game, index) => `// Game ${index + 1}\n${game.pgn}`)
         .join("\n\n");
       navigator.clipboard.writeText(allPGNs);
+    }
+  };
+
+  // Helper to get color for move quality
+  const getQualityColor = (quality: string) => {
+    switch (quality) {
+      case 'best': return '#1baca6';
+      case 'excellent': return '#96bc4b';
+      case 'good': return '#a3a3a3';
+      case 'inaccuracy': return '#f7c631';
+      case 'mistake': return '#e58f2a';
+      case 'blunder': return '#ca3531';
+      default: return '#a3a3a3';
     }
   };
 
@@ -236,6 +345,114 @@ const Popup = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* My Game Analysis Section */}
+        <div className="section my-analysis-section">
+          <div className="section-label">MY GAME ANALYSIS</div>
+
+          {!lastGame ? (
+            <div className="analysis-placeholder">
+              <div className="retro-input small-text">No game detected yet. Play a game on chess.com!</div>
+            </div>
+          ) : !gameAnalysis && !isAnalyzing ? (
+            <div className="analysis-actions">
+              <button onClick={startAnalysis} className="retro-btn primary">
+                ANALYZE LAST GAME
+              </button>
+              <div className="game-info">
+                Played as {userColorInLastGame?.toUpperCase()}
+              </div>
+            </div>
+          ) : isAnalyzing ? (
+            <div className="analysis-loading">
+              <div className="loading-text">Analyzing...</div>
+              <div className="progress-bar">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${analysisProgress.total > 0 ? (analysisProgress.current / analysisProgress.total) * 100 : 0}%` }}
+                />
+              </div>
+              <div className="progress-text">
+                {analysisProgress.current} / {analysisProgress.total} moves
+              </div>
+            </div>
+          ) : analysisError ? (
+            <div className="analysis-error">
+              <div className="error-text">{analysisError}</div>
+              <button onClick={startAnalysis} className="retro-btn">RETRY</button>
+            </div>
+          ) : gameAnalysis ? (
+            <div className="analysis-results">
+              <div className="accuracy-display">
+                <div className="accuracy-label">ACCURACY</div>
+                <div className="accuracy-value" style={{
+                  color: gameAnalysis.accuracy >= 90 ? '#1baca6' :
+                    gameAnalysis.accuracy >= 70 ? '#96bc4b' :
+                      gameAnalysis.accuracy >= 50 ? '#f7c631' : '#ca3531'
+                }}>
+                  {gameAnalysis.accuracy}%
+                </div>
+              </div>
+
+              <div className="move-summary">
+                {['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'].map((quality, index) => {
+                  const moves = gameAnalysis.moveAnalyses
+                    .filter(m => m.quality === quality)
+                    .map(m => m.moveNumber);
+
+                  if (moves.length === 0 && index > 2) return null; // Hide bad moves if 0, show good ones always
+
+                  const getIcon = () => {
+                    switch (quality) {
+                      case 'best': return '★';
+                      case 'excellent': return '✓';
+                      case 'good': return '○';
+                      case 'inaccuracy': return '?!';
+                      case 'mistake': return '?';
+                      case 'blunder': return '??';
+                      default: return '';
+                    }
+                  };
+
+                  return (
+                    <div key={quality} className="quality-row-container" style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', flexWrap: 'wrap' }}>
+                      <span className="quality-badge" style={{ backgroundColor: getQualityColor(quality), marginRight: '8px' }}>
+                        {getIcon()} {moves.length}
+                      </span>
+                      <div className="move-links" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {moves.map(m => (
+                          <a
+                            key={m}
+                            href="#"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              const ply = (m - 1) * 2 + (userColorInLastGame === 'white' ? 1 : 2);
+                              chrome.tabs.create({ url: `${lastGame?.url}?move=${ply}` });
+                            }}
+                            className="move-link"
+                            style={{
+                              color: getQualityColor(quality),
+                              fontSize: '10px',
+                              textDecoration: 'underline',
+                              cursor: 'pointer',
+                              fontFamily: "'Press Start 2P', monospace"
+                            }}
+                          >
+                            {m}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="avg-cpl">
+                Avg. CP Loss: {gameAnalysis.averageCpLoss}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Controls Section */}

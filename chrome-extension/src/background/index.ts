@@ -1,10 +1,4 @@
 import 'webextension-polyfill';
-import { exampleThemeStorage } from '@extension/storage';
-
-exampleThemeStorage.get().then((theme) => {
-});
-
-
 
 // Track which tabs have already triggered the side panel
 const triggeredTabs = new Set<number>();
@@ -33,7 +27,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     // Only clear the opponent data if no chess.com tabs remain
     if (!hasChessComTab) {
       chrome.storage.local.remove('currentOpponent');
-
     }
   }
 });
