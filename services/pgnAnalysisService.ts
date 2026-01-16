@@ -149,7 +149,6 @@ export const analyzeGames = (
     if (count > maxOpeningCount) {
       maxOpeningCount = count;
       mostPlayedOpening = opening;
-      console.log(mostPlayedOpening);
     }
   }
 

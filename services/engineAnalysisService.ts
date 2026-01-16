@@ -300,10 +300,10 @@ export async function analyzeGame(
       const sideToMoveAfter = getSideToMove(positionAfter);
 
       // Get evaluation of best line from the position before the move
-      const evalBefore = await engine.evaluate(positionBefore, 20);
+      const evalBefore = await engine.evaluate(positionBefore, 17);
 
       // Get evaluation of the position after the played move
-      const evalAfter = await engine.evaluate(positionAfter, 20);
+      const evalAfter = await engine.evaluate(positionAfter, 17);
 
       const evalBeforePlayer = toPlayerScore(
         evalBefore.score,

@@ -32,7 +32,6 @@ const Popup = () => {
 
   const [myUsername, setMyUsername] = useState<string | null>(null);
   const [myRecentGames, setMyRecentGames] = useState<ChessComGame[]>([]);
-  const [isLoadingMyGames, setIsLoadingMyGames] = useState(false);
 
   // Get the last game the user played (first game in their recent games)
   const lastGame = myRecentGames.length > 0 ? myRecentGames[0] : null;
@@ -125,16 +124,13 @@ const Popup = () => {
     }
 
     const fetchMyGames = async () => {
-      setIsLoadingMyGames(true);
       try {
         const games = await fetchChessComRecentGames(myUsername, 10);
         setMyRecentGames(games);
       } catch (error) {
         console.error('[ChessDex] Failed to fetch user games:', error);
         setMyRecentGames([]);
-      } finally {
-        setIsLoadingMyGames(false);
-      }
+      } 
     };
 
     fetchMyGames();

@@ -132,16 +132,17 @@ export interface ChessComPlayerData {
 export async function fetchChessComProfile(
   username: string
 ): Promise<ChessComProfile> {
+  const url = `https://api.chess.com/pub/player/${username}`;
+  console.log('[ChessDex] 🔍 Fetching profile from:', url);
   try {
-    const response = await fetch(
-      `https://api.chess.com/pub/player/${username}`
-    );
+    const response = await fetch(url);
+    console.log('[ChessDex] 📥 Profile response status:', response.status);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     return await response.json();
   } catch (error) {
-    console.error('[ChessDex] Failed to fetch player profile:', error);
+    console.error('[ChessDex] ❌ Failed to fetch player profile:', error);
     throw error;
   }
 }
@@ -152,16 +153,17 @@ export async function fetchChessComProfile(
 export async function fetchChessComStats(
   username: string
 ): Promise<ChessComStats> {
+  const url = `https://api.chess.com/pub/player/${username}/stats`;
+  console.log('[ChessDex] 🔍 Fetching stats from:', url);
   try {
-    const response = await fetch(
-      `https://api.chess.com/pub/player/${username}/stats`
-    );
+    const response = await fetch(url);
+    console.log('[ChessDex] 📥 Stats response status:', response.status);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     return await response.json();
   } catch (error) {
-    console.error('[ChessDex] Failed to fetch player stats:', error);
+    console.error('[ChessDex] ❌ Failed to fetch player stats:', error);
     throw error;
   }
 }
@@ -172,17 +174,19 @@ export async function fetchChessComStats(
 export async function fetchChessComArchives(
   username: string
 ): Promise<string[]> {
+  const url = `https://api.chess.com/pub/player/${username}/games/archives`;
+  console.log('[ChessDex] 🔍 Fetching archives from:', url);
   try {
-    const response = await fetch(
-      `https://api.chess.com/pub/player/${username}/games/archives`
-    );
+    const response = await fetch(url);
+    console.log('[ChessDex] 📥 Archives response status:', response.status);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     const data = await response.json();
+    console.log('[ChessDex] 📦 Archives count:', data.archives?.length || 0);
     return data.archives || [];
   } catch (error) {
-    console.error('[ChessDex] Failed to fetch game archives:', error);
+    console.error('[ChessDex] ❌ Failed to fetch game archives:', error);
     throw error;
   }
 }
@@ -193,15 +197,18 @@ export async function fetchChessComArchives(
 export async function fetchChessComArchiveGames(
   archiveUrl: string
 ): Promise<ChessComGame[]> {
+  console.log('[ChessDex] 🔍 Fetching archive games from:', archiveUrl);
   try {
     const response = await fetch(archiveUrl);
+    console.log('[ChessDex] 📥 Archive games response status:', response.status);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     const data = await response.json();
+    console.log('[ChessDex] 🎮 Games in archive:', data.games?.length || 0);
     return data.games || [];
   } catch (error) {
-    console.error('[ChessDex] Failed to fetch archive games:', error);
+    console.error('[ChessDex] ❌ Failed to fetch archive games:', error);
     throw error;
   }
 }
