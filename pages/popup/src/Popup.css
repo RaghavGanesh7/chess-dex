@@ -1,8 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 
 :root {
   --retro-bg: #1a1a1a;
@@ -564,6 +564,76 @@ body {
 
 .mb-2 {
   margin-bottom: 8px;
+}
+
+/* Player Tendencies Section */
+.tendencies-section {
+  background-color: var(--retro-surface);
+  border: 3px solid #ff9800;
+}
+
+/* Opponent Tendencies Section */
+.opponent-tendencies-section {
+  background-color: var(--retro-surface);
+  border: 3px solid #9c27b0;
+}
+
+.games-analyzed-info {
+  font-size: 0.4rem;
+  color: #888;
+  text-align: center;
+  margin-top: 8px;
+  font-style: italic;
+}
+
+.tendencies-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tendency-category {
+  background-color: var(--retro-bg);
+  border: 2px solid var(--retro-border);
+  padding: 6px;
+}
+
+.tendency-title {
+  font-size: 0.5rem;
+  color: var(--retro-accent);
+  font-weight: bold;
+  margin-bottom: 6px;
+  text-shadow: 1px 1px 0px #000;
+}
+
+.tendency-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tendency-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 60px;
+  flex: 1;
+}
+
+.tendency-label {
+  font-size: 0.4rem;
+  color: #888;
+  font-weight: bold;
+}
+
+.tendency-value {
+  font-size: 0.55rem;
+  color: var(--retro-text);
+  font-weight: bold;
+  background-color: var(--retro-surface);
+  border: 1px solid var(--retro-border);
+  padding: 2px 4px;
+  text-align: center;
 }
 
 /* Scanline effect */
