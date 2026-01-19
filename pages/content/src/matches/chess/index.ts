@@ -37,20 +37,18 @@ function getMyUsername(): string | null {
 
 // Function to extract opponent username from the page
 function getOpponentUsername(): string | null {
-  console.log('[ChessDex] Attempting to extract opponent username...');
+
 
   // IMPORTANT: We need to get the username from the TOP player container (opponent)
   // NOT the bottom player container (current player)
   const topPlayerContainer = document.getElementById('board-layout-player-top');
 
   if (!topPlayerContainer) {
-    console.warn(
-      '[ChessDex] ❌ Could not find top player container (#board-layout-player-top)'
-    );
+
     return null;
   }
 
-  console.log('[ChessDex] ✅ Found top player container');
+
 
   // Try to find the username element WITHIN the top player container
   const usernameElement = topPlayerContainer.querySelector(
@@ -59,17 +57,12 @@ function getOpponentUsername(): string | null {
 
   if (usernameElement) {
     const username = usernameElement.textContent?.trim();
-    console.log(
-      '[ChessDex] ✅ Found opponent username from top container:',
-      username
-    );
+
     return username || null;
   }
 
   // Alternative selectors within the top container
-  console.log(
-    '[ChessDex] Primary selector failed, trying alternative selectors in top container...'
-  );
+
   const alternativeSelectors = [
     '.user-tagline-username',
     '.user-username-component',
@@ -80,72 +73,71 @@ function getOpponentUsername(): string | null {
     const element = topPlayerContainer.querySelector(selector);
     if (element) {
       const username = element.textContent?.trim();
-      console.log(
-        '[ChessDex] ✅ Found opponent username via alternative selector:',
-        selector,
-        username
-      );
+
       return username || null;
     }
   }
 
-  console.warn(
-    '[ChessDex] ❌ Failed to find opponent username in top container with any selector'
-  );
+
   return null;
 }
 
 // Function to detect when a game starts
 function onGameStart(): void {
-  console.log('[ChessDex] 🎮 Game start detected!');
+
 
   const username = getOpponentUsername();
 
   if (username) {
-    console.log('[ChessDex] ✅ Opponent username found:', username);
+
     // Fetch user information from Chess.com API
-    console.log('[ChessDex] 📡 Fetching player data from Chess.com API...');
+
     void fetchChessComPlayer(username)
       .then((data) => {
-        console.log('[ChessDex] ✅ Player data fetched successfully');
-        console.log(
-          '[ChessDex] 📊 Recent games count:',
-          data.recentGames?.length || 0
-        );
+
+
 
         // Analyze the games to get playstyle and opening stats
         const analysis = data.recentGames
           ? analyzeGames(data.recentGames, username)
           : null;
         if (analysis) {
-          console.log('[ChessDex] 🎯 Analysis complete:', {
-            playstyle: analysis.playstyle,
-            mostPlayedOpening: analysis.mostPlayedOpening,
-            totalGames: analysis.totalGames,
-          });
+
         } else {
-          console.warn(
-            '[ChessDex] ⚠️ No analysis data available (no recent games)'
-          );
+
         }
 
         // Store the data or send it to the extension popup
         const myUsername = getMyUsername();
-        chrome.storage.local.set({
-          currentOpponent: {
-            username,
-            data,
-            analysis,
-            timestamp: Date.now(),
-          },
-          myUsername,
-        });
+        try {
+          chrome.storage.local.set({
+            currentOpponent: {
+              username,
+              data,
+              analysis,
+              timestamp: Date.now(),
+            },
+            myUsername,
+          });
+        } catch (error) {
+          // Ignore context invalidation errors (happens when extension is reloaded/updated)
+          if (
+            error instanceof Error &&
+            error.message.includes('Extension context invalidated')
+          ) {
+            console.debug(
+              '[ChessDex] Extension context invalidated (reload required)'
+            );
+          } else {
+            console.error('[ChessDex] Failed to save data:', error);
+          }
+        }
       })
       .catch((error) => {
-        console.error('[ChessDex] Error fetching player data:', error);
+
       });
   } else {
-    console.warn('[ChessDex] Could not find opponent username');
+
   }
 }
 
@@ -196,12 +188,12 @@ function handleGameChange(): void {
     
     // Skip if we've already processed this game
     if (currentGameId && currentGameId === lastProcessedGameId) {
-      console.log('[ChessDex] ⏭️ Skipping - already processed game:', currentGameId);
+      console.debug('[ChessDex] ⏭️ Skipping - already processed game:', currentGameId);
       return;
     }
     
     if (isGamePage()) {
-      console.log('[ChessDex] 🎯 New game detected:', currentGameId);
+      console.debug('[ChessDex] 🎯 New game detected:', currentGameId);
       lastProcessedGameId = currentGameId;
       onGameStart();
     }
@@ -212,16 +204,16 @@ function handleGameChange(): void {
 function setupGameObserver(): void {
   // Prevent duplicate observers
   if (gameObserver) {
-    console.log('[ChessDex] 👀 Game observer already active');
+    console.debug('[ChessDex] 👀 Game observer already active');
     return;
   }
   
-  console.log('[ChessDex] 👀 Setting up game observer...');
+  console.debug('[ChessDex] 👀 Setting up game observer...');
 
   // Use MutationObserver to detect when game board appears
   gameObserver = new MutationObserver(() => {
     if (isGamePage()) {
-      console.log('[ChessDex] 🎯 Game page detected via MutationObserver');
+      console.debug('[ChessDex] 🎯 Game page detected via MutationObserver');
       handleGameChange();
       // Disconnect after first detection to avoid multiple calls
       gameObserver?.disconnect();
@@ -237,10 +229,10 @@ function setupGameObserver(): void {
 
   // Also check immediately in case the page is already loaded
   if (isGamePage()) {
-    console.log('[ChessDex] 🎯 Game page detected immediately');
+    console.debug('[ChessDex] 🎯 Game page detected immediately');
     handleGameChange();
   } else {
-    console.log('[ChessDex] ⏳ Not on game page yet, waiting...');
+    console.debug('[ChessDex] ⏳ Not on game page yet, waiting...');
   }
 }
 
@@ -253,7 +245,7 @@ window.addEventListener('popstate', () => {
   const currentPathname = location.pathname;
   if (currentPathname !== lastPathname) {
     lastPathname = currentPathname;
-    console.log('[ChessDex] 🔄 URL changed (popstate):', currentPathname);
+
     handleGameChange();
   }
 });
@@ -263,23 +255,23 @@ setInterval(() => {
   const currentPathname = location.pathname;
   if (currentPathname !== lastPathname) {
     lastPathname = currentPathname;
-    console.log('[ChessDex] 🔄 URL changed (interval check):', currentPathname);
+
     handleGameChange();
   }
 }, 1000);
 
 // Initialize on page load
-console.log('[ChessDex] 🚀 ChessDex content script loaded!');
-console.log('[ChessDex] 📍 Current URL:', window.location.href);
-console.log('[ChessDex] 📄 Document state:', document.readyState);
+console.debug('[ChessDex] 🚀 ChessDex content script loaded!');
+
+
 
 if (document.readyState === 'loading') {
-  console.log('[ChessDex] ⏳ Waiting for DOMContentLoaded...');
+  console.debug('[ChessDex] ⏳ Waiting for DOMContentLoaded...');
   document.addEventListener('DOMContentLoaded', () => {
     setupGameObserver();
   });
 } else {
-  console.log(
+    console.debug(
     '[ChessDex] ✅ DOM already loaded, setting up observer immediately'
   );
   setupGameObserver();

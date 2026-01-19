@@ -102,7 +102,7 @@ export const analyzeGames = (
     // Try to match against known openings to get the canonical move sequence
     for (const key of Object.keys(OPENINGS)) {
       if (moveString.startsWith(key)) {
-        openingName = key;
+        openingName = OPENINGS[key];
         break;
       }
     }
