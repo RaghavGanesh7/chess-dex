@@ -17,19 +17,19 @@ export const OpeningTheoryCard = ({ analysis }: OpeningTheoryCardProps) => {
             <div className="relative z-10 flex flex-col gap-3">
                 <div className="flex flex-col gap-0.5">
                     <span className="text-[10px] font-bold text-primary-300 uppercase tracking-widest">Favorite Opening</span>
-                    {analysis?.mostPlayedOpening && analysis.mostPlayedOpening !== "N/A" && analysis.mostPlayedOpening !== "Unknown" ? (
+                    {analysis?.mostPlayedOpening ? (
                         <a
-                            href={`https://www.chess.com/openings/${analysis.mostPlayedOpening.replace(/[']/g, "").replace(/\s+/g, "-")}`}
+                            href={`https://lichess.org/opening/${analysis.mostPlayedOpening.eco}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-xl font-black text-white leading-tight min-h-[1.75em] drop-shadow-md hover:text-primary-200 hover:underline transition-all cursor-pointer truncate block"
-                            title="Learn this opening on Chess.com"
+                            title={`Learn the ${analysis.mostPlayedOpening.name} on Lichess`}
                         >
-                            {analysis.mostPlayedOpening}
+                            {analysis.mostPlayedOpening.name}
                         </a>
                     ) : (
                         <h3 className="text-xl font-black text-white leading-tight min-h-[1.75em] drop-shadow-md">
-                            {analysis?.mostPlayedOpening || "Analyzing..."}
+                            {analysis === null ? "Analyzing..." : "Unknown"}
                         </h3>
                     )}
                 </div>

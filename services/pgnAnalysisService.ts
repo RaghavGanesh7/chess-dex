@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { ChessComGame } from './apiService';
-import { OPENINGS } from './openings';
+import { ECO_OPENINGS, getOpeningFromEco } from './openings';
 
 export interface PlayerAnalysis {
   totalGames: number;
@@ -14,7 +14,7 @@ export interface PlayerAnalysis {
   drawRate: number;
   lossRate: number;
   playstyle: 'Aggressive' | 'Defensive' | 'Positional' | 'Balanced';
-  mostPlayedOpening: string;
+  mostPlayedOpening: { eco: string; name: string } | null;
   averageMoves: number;
   longestGame: number;
   shortestGame: number;
@@ -33,7 +33,7 @@ export const analyzeGames = (
       drawRate: 0,
       lossRate: 0,
       playstyle: 'Balanced',
-      mostPlayedOpening: 'N/A',
+      mostPlayedOpening: null,
       averageMoves: 0,
       longestGame: 0,
       shortestGame: 0,
@@ -95,25 +95,11 @@ export const analyzeGames = (
       losses++;
     }
 
-    // Opening (Algebraic Notation)
-    let openingName = 'Unknown';
-    const moveString = history.join(' ');
-
-    // Try to match against known openings to get the canonical move sequence
-    for (const key of Object.keys(OPENINGS)) {
-      if (moveString.startsWith(key)) {
-        openingName = OPENINGS[key];
-        break;
-      }
-    }
-
-    // Fallback to first 4 moves if no known opening found
-    if (openingName === 'Unknown' && history.length > 0) {
-      openingName = history.slice(0, 4).join(' ');
-    }
-
-    if (openingName !== 'Unknown') {
-      openings[openingName] = (openings[openingName] || 0) + 1;
+    // Opening (ECO-based)
+    const eco = chess.header().ECO;
+    if (eco) {
+        const baseEco = eco.substring(0, 3);
+        openings[baseEco] = (openings[baseEco] || 0) + 1;
     }
 
     // Playstyle Heuristics
@@ -143,14 +129,18 @@ export const analyzeGames = (
   });
 
   // Most Played Opening
-  let mostPlayedOpening = 'N/A';
+  let mostPlayedEco = '';
   let maxOpeningCount = 0;
-  for (const [opening, count] of Object.entries(openings)) {
+  for (const [eco, count] of Object.entries(openings)) {
     if (count > maxOpeningCount) {
       maxOpeningCount = count;
-      mostPlayedOpening = opening;
+      mostPlayedEco = eco;
     }
   }
+
+  const mostPlayedOpening = mostPlayedEco 
+    ? { eco: mostPlayedEco, name: getOpeningFromEco(mostPlayedEco) }
+    : null;
 
   // Playstyle
   let playstyle: PlayerAnalysis['playstyle'] = 'Balanced';

@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { parsePgn } from './pgnParserService';
+import { ECO_OPENINGS } from './openings';
 
 export type PlayerColor = 'white' | 'black';
 
@@ -166,54 +167,10 @@ export interface OpeningStats {
   openingAcpl: number | null;
 }
 
-// Popular openings with their ECO code ranges
-const POPULAR_OPENINGS: { name: string; ecoStart: string; ecoEnd: string }[] = [
-  { name: 'Sicilian', ecoStart: 'B20', ecoEnd: 'B99' },
-  { name: 'French', ecoStart: 'C00', ecoEnd: 'C19' },
-  { name: 'Caro-Kann', ecoStart: 'B10', ecoEnd: 'B19' },
-  { name: 'Italian', ecoStart: 'C50', ecoEnd: 'C59' },
-  { name: 'Ruy Lopez', ecoStart: 'C60', ecoEnd: 'C99' },
-  { name: 'Queens Gambit', ecoStart: 'D06', ecoEnd: 'D69' },
-  { name: 'Kings Indian', ecoStart: 'E60', ecoEnd: 'E99' },
-  { name: 'Nimzo-Indian', ecoStart: 'E20', ecoEnd: 'E59' },
-  { name: 'English', ecoStart: 'A10', ecoEnd: 'A39' },
-  { name: 'Scotch', ecoStart: 'C44', ecoEnd: 'C45' },
-  { name: 'Petrov', ecoStart: 'C42', ecoEnd: 'C43' },
-  { name: 'Scandinavian', ecoStart: 'B01', ecoEnd: 'B01' },
-  { name: 'Pirc', ecoStart: 'B07', ecoEnd: 'B09' },
-  { name: 'London', ecoStart: 'D00', ecoEnd: 'D05' },
-  { name: 'Slav', ecoStart: 'D10', ecoEnd: 'D19' },
-];
-
 const getOpeningFromEco = (eco: string | undefined): string | null => {
-  if (!eco || eco.length < 2) return null;
-  
-  for (const opening of POPULAR_OPENINGS) {
-    const ecoLetter = eco[0];
-    const ecoNum = parseInt(eco.substring(1), 10);
-    const startLetter = opening.ecoStart[0];
-    const startNum = parseInt(opening.ecoStart.substring(1), 10);
-    const endLetter = opening.ecoEnd[0];
-    const endNum = parseInt(opening.ecoEnd.substring(1), 10);
-    
-    // Check if ECO falls within range
-    if (ecoLetter >= startLetter && ecoLetter <= endLetter) {
-      if (ecoLetter === startLetter && ecoLetter === endLetter) {
-        // Same letter, check number range
-        if (ecoNum >= startNum && ecoNum <= endNum) {
-          return opening.name;
-        }
-      } else if (ecoLetter === startLetter && ecoNum >= startNum) {
-        return opening.name;
-      } else if (ecoLetter === endLetter && ecoNum <= endNum) {
-        return opening.name;
-      } else if (ecoLetter > startLetter && ecoLetter < endLetter) {
-        return opening.name;
-      }
-    }
-  }
-  
-  return null;
+  if (!eco) return null;
+  const baseEco = eco.substring(0, 3);
+  return ECO_OPENINGS[baseEco] || null;
 };
 
 export interface EndgameStats {
