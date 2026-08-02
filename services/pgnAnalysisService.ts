@@ -53,6 +53,7 @@ export const analyzeGames = (
   let shortestGame = Infinity;
 
   const openings: { [key: string]: number } = {};
+  const targetUser = username.trim().toLowerCase();
 
   games.forEach((game) => {
     const chess = new Chess();
@@ -65,7 +66,7 @@ export const analyzeGames = (
 
     // Win Rate
     const isWhite =
-      game.white.username.toLowerCase() === username.toLowerCase();
+      game.white.username.trim().toLowerCase() === targetUser;
     if (isWhite) {
       whiteGames++;
       if (game.white.result === 'win') whiteWins++;
@@ -98,19 +99,9 @@ export const analyzeGames = (
     // Opening (ECO-based)
     const eco = chess.header().ECO;
     if (eco) {
-        const baseEco = eco.substring(0, 3);
-        openings[baseEco] = (openings[baseEco] || 0) + 1;
+      const baseEco = eco.substring(0, 3);
+      openings[baseEco] = (openings[baseEco] || 0) + 1;
     }
-
-    // Playstyle Heuristics
-    // Aggressive: Short games (< 30 moves) with decisive result, or high capture rate (hard to calc without move parsing)
-    // For now, let's use game length and result.
-    // Short win = Aggressive?
-    // Long draw = Defensive?
-    // This is very rough.
-
-    // Better heuristic: Check for early queen moves, gambits (sacrifices), or opposite side castling? Too complex for now.
-    // Let's stick to game length + result type.
 
     const moveCount = history.length;
     const isWin =
@@ -138,7 +129,7 @@ export const analyzeGames = (
     }
   }
 
-  const mostPlayedOpening = mostPlayedEco 
+  const mostPlayedOpening = mostPlayedEco
     ? { eco: mostPlayedEco, name: getOpeningFromEco(mostPlayedEco) }
     : null;
 

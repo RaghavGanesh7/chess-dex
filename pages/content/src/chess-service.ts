@@ -15,6 +15,7 @@ interface ChessComProfile {
   is_streamer: boolean;
   verified: boolean;
   league?: string;
+  avatar?: string;
 }
 
 interface ChessComStats {
@@ -133,18 +134,12 @@ export async function fetchChessComProfile(
   username: string
 ): Promise<ChessComProfile> {
   const url = `https://api.chess.com/pub/player/${username}`;
+  const response = await fetch(url);
 
-  try {
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    return await response.json();
-  } catch (error) {
-
-    throw error;
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
   }
+  return await response.json();
 }
 
 /**
@@ -154,18 +149,12 @@ export async function fetchChessComStats(
   username: string
 ): Promise<ChessComStats> {
   const url = `https://api.chess.com/pub/player/${username}/stats`;
+  const response = await fetch(url);
 
-  try {
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    return await response.json();
-  } catch (error) {
-
-    throw error;
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
   }
+  return await response.json();
 }
 
 /**
@@ -175,20 +164,13 @@ export async function fetchChessComArchives(
   username: string
 ): Promise<string[]> {
   const url = `https://api.chess.com/pub/player/${username}/games/archives`;
+  const response = await fetch(url);
 
-  try {
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    const data = await response.json();
-
-    return data.archives || [];
-  } catch (error) {
-
-    throw error;
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
   }
+  const data = await response.json();
+  return data.archives || [];
 }
 
 /**
@@ -197,20 +179,13 @@ export async function fetchChessComArchives(
 export async function fetchChessComArchiveGames(
   archiveUrl: string
 ): Promise<ChessComGame[]> {
+  const response = await fetch(archiveUrl);
 
-  try {
-    const response = await fetch(archiveUrl);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    const data = await response.json();
-
-    return data.games || [];
-  } catch (error) {
-
-    throw error;
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
   }
+  const data = await response.json();
+  return data.games || [];
 }
 
 /**
@@ -220,33 +195,25 @@ export async function fetchChessComRecentGames(
   username: string,
   limit: number = 100
 ): Promise<ChessComGame[]> {
-  try {
-    // Get list of all archives
-    const archives = await fetchChessComArchives(username);
+  const archives = await fetchChessComArchives(username);
 
-    if (archives.length === 0) {
-      return [];
-    }
-
-    // Start from most recent archives and fetch until we have enough games
-    const games: ChessComGame[] = [];
-    const sortedArchives = [...archives].reverse(); // Most recent first
-
-    for (const archiveUrl of sortedArchives) {
-      if (games.length >= limit) {
-        break;
-      }
-
-      const archiveGames = await fetchChessComArchiveGames(archiveUrl);
-      games.push(...archiveGames);
-    }
-
-    // Return only the requested number of most recent games
-    return games.slice(-limit).reverse();
-  } catch (error) {
-
-    throw error;
+  if (archives.length === 0) {
+    return [];
   }
+
+  const games: ChessComGame[] = [];
+  const sortedArchives = [...archives].reverse();
+
+  for (const archiveUrl of sortedArchives) {
+    if (games.length >= limit) {
+      break;
+    }
+
+    const archiveGames = await fetchChessComArchiveGames(archiveUrl);
+    games.push(...archiveGames);
+  }
+
+  return games.slice(-limit).reverse();
 }
 
 /**
@@ -257,23 +224,18 @@ export async function fetchChessComPlayer(
   includeGames: boolean = true,
   gamesLimit: number = 100
 ): Promise<ChessComPlayerData> {
-  try {
-    const promises: [
-      Promise<ChessComProfile>,
-      Promise<ChessComStats>,
-      Promise<ChessComGame[]>?,
-    ] = [fetchChessComProfile(username), fetchChessComStats(username)];
+  const promises: [
+    Promise<ChessComProfile>,
+    Promise<ChessComStats>,
+    Promise<ChessComGame[]>?,
+  ] = [fetchChessComProfile(username), fetchChessComStats(username)];
 
-    if (includeGames) {
-      promises.push(fetchChessComRecentGames(username, gamesLimit));
-    }
-
-    const results = await Promise.all(promises);
-    const [profile, stats, recentGames] = results;
-
-    return { profile, stats, recentGames };
-  } catch (error) {
-
-    throw error;
+  if (includeGames) {
+    promises.push(fetchChessComRecentGames(username, gamesLimit));
   }
+
+  const results = await Promise.all(promises);
+  const [profile, stats, recentGames] = results;
+
+  return { profile, stats, recentGames };
 }

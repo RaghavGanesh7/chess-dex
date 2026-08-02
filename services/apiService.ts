@@ -3,7 +3,7 @@ import axios from 'axios';
 // Chess.com API service
 // Documentation: https://www.chess.com/news/view/published-data-api
 
-interface ChessComProfile {
+export interface ChessComProfile {
   player_id: number;
   '@id': string;
   url: string;
@@ -17,10 +17,10 @@ interface ChessComProfile {
   is_streamer: boolean;
   verified: boolean;
   league?: string;
-  avatar: string;
+  avatar?: string;
 }
 
-interface ChessComStats {
+export interface ChessComStats {
   chess_daily?: {
     last: {
       rating: number;
@@ -132,87 +132,84 @@ export interface ChessComPlayerData {
 /**
  * Fetch player profile from Chess.com API
  */
-export const fetchChessComProfile = async (
+export async function fetchChessComProfile(
   username: string
-): Promise<ChessComProfile> => {
+): Promise<ChessComProfile> {
+  const url = `https://api.chess.com/pub/player/${username}`;
+
   try {
-    const response = await axios.get(
-      `https://api.chess.com/pub/player/${username}`
-    );
+    const response = await axios.get<ChessComProfile>(url);
     return response.data;
   } catch (error) {
-    console.error('Failed to fetch player profile:', error);
-    throw new Error('Failed to fetch player profile');
+    console.error(`[ChessDex] Error fetching profile for ${username}:`, error);
+    throw error;
   }
-};
+}
 
 /**
  * Fetch player stats from Chess.com API
  */
-export const fetchChessComStats = async (
+export async function fetchChessComStats(
   username: string
-): Promise<ChessComStats> => {
+): Promise<ChessComStats> {
+  const url = `https://api.chess.com/pub/player/${username}/stats`;
+
   try {
-    const response = await axios.get(
-      `https://api.chess.com/pub/player/${username}/stats`
-    );
+    const response = await axios.get<ChessComStats>(url);
     return response.data;
   } catch (error) {
-    console.error('Failed to fetch player stats:', error);
-    throw new Error('Failed to fetch player stats');
+    console.error(`[ChessDex] Error fetching stats for ${username}:`, error);
+    throw error;
   }
-};
+}
 
 /**
  * Fetch list of game archives for a player
  */
-export const fetchChessComArchives = async (
+export async function fetchChessComArchives(
   username: string
-): Promise<string[]> => {
+): Promise<string[]> {
+  const url = `https://api.chess.com/pub/player/${username}/games/archives`;
+
   try {
-    const response = await axios.get(
-      `https://api.chess.com/pub/player/${username}/games/archives`
-    );
+    const response = await axios.get<{ archives: string[] }>(url);
     return response.data.archives || [];
   } catch (error) {
-    console.error('Failed to fetch game archives:', error);
-    throw new Error('Failed to fetch game archives');
+    console.error(`[ChessDex] Error fetching archives for ${username}:`, error);
+    throw error;
   }
-};
+}
 
 /**
  * Fetch games from a specific archive URL
  */
-export const fetchChessComArchiveGames = async (
+export async function fetchChessComArchiveGames(
   archiveUrl: string
-): Promise<ChessComGame[]> => {
+): Promise<ChessComGame[]> {
   try {
-    const response = await axios.get(archiveUrl);
+    const response = await axios.get<{ games: ChessComGame[] }>(archiveUrl);
     return response.data.games || [];
   } catch (error) {
-    console.error('Failed to fetch archive games:', error);
-    throw new Error('Failed to fetch archive games');
+    console.error(`[ChessDex] Error fetching archive games from ${archiveUrl}:`, error);
+    throw error;
   }
-};
+}
 
 /**
  * Fetch the last N games for a player
  */
-export const fetchChessComRecentGames = async (
+export async function fetchChessComRecentGames(
   username: string,
   limit: number = 100
-): Promise<ChessComGame[]> => {
+): Promise<ChessComGame[]> {
   try {
-    // Get list of all archives
     const archives = await fetchChessComArchives(username);
-
     if (archives.length === 0) {
       return [];
     }
 
-    // Start from most recent archives and fetch until we have enough games
     const games: ChessComGame[] = [];
-    const sortedArchives = [...archives].reverse(); // Most recent first
+    const sortedArchives = [...archives].reverse();
 
     for (const archiveUrl of sortedArchives) {
       if (games.length >= limit) {
@@ -223,22 +220,21 @@ export const fetchChessComRecentGames = async (
       games.push(...archiveGames);
     }
 
-    // Return only the requested number of most recent games
     return games.slice(-limit).reverse();
   } catch (error) {
-    console.error('Failed to fetch recent games:', error);
-    throw new Error('Failed to fetch recent games');
+    console.error(`[ChessDex] Error fetching recent games for ${username}:`, error);
+    throw error;
   }
-};
+}
 
 /**
  * Fetch complete player data (profile + stats + recent games)
  */
-export const fetchChessComPlayer = async (
+export async function fetchChessComPlayer(
   username: string,
   includeGames: boolean = true,
   gamesLimit: number = 100
-): Promise<ChessComPlayerData> => {
+): Promise<ChessComPlayerData> {
   try {
     const promises: [
       Promise<ChessComProfile>,
@@ -255,7 +251,7 @@ export const fetchChessComPlayer = async (
 
     return { profile, stats, recentGames };
   } catch (error) {
-    console.error('Failed to fetch player data:', error);
-    throw new Error('Failed to fetch player data');
+    console.error(`[ChessDex] Error fetching complete player data for ${username}:`, error);
+    throw error;
   }
-};
+}

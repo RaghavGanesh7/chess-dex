@@ -1,5 +1,6 @@
 /* eslint-disable import-x/exports-last */
 import { Chess } from 'chess.js';
+import { dbService, type CachedGameAnalysis } from './dbService';
 
 export interface MoveAnalysis {
   moveNumber: number;
@@ -24,32 +25,26 @@ export interface GameAnalysisResult {
     blunders: number;
   };
   averageCpLoss: number;
+  isCached?: boolean;
 }
 
-// Thresholds for move quality classification (in centipawns)
-const THRESHOLDS = {
-  BEST: 0, // 0 cp loss = best move
-  EXCELLENT: 10, // 1-10 cp loss = excellent
-  GOOD: 25, // 11-25 cp loss = good
-  INACCURACY: 50, // 26-50 cp loss = inaccuracy
-  MISTAKE: 100, // 51-100 cp loss = mistake
-  // > 100 cp loss = blunder
-};
+type PlayerColor = 'white' | 'black';
 
-class StockfishEngine {
+class StockfishEngineInstance {
   private worker: Worker | null = null;
-  private isReady: boolean = false;
+  private isReady = false;
   private listeners: Set<(line: string) => void> = new Set();
   private queue: Promise<void> = Promise.resolve();
 
   async init(): Promise<void> {
     if (this.worker) return;
 
-    // In Chrome extension context, we need to use the bundled Stockfish
-    // The stockfish files should be in the extension's web accessible resources
-    const stockfishUrl = chrome.runtime.getURL(
-      'stockfish/stockfish-17.1-lite-single-03e3232.js'
-    );
+    let stockfishUrl = '';
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
+      stockfishUrl = chrome.runtime.getURL('stockfish/stockfish-17.1-lite-single-03e3232.js');
+    } else {
+      stockfishUrl = '/stockfish/stockfish-17.1-lite-single-03e3232.js';
+    }
 
     return new Promise((resolve, reject) => {
       try {
@@ -67,23 +62,19 @@ class StockfishEngine {
           reject(error);
         };
 
-        // Send UCI initialization commands
         this.send('uci');
 
-        // Wait for uciok, then set options and send isready
-        this.waitForLine((line) => line === 'uciok').then(() => {
-          // Configure engine for analysis
+        this.waitForLine((line) => line === 'uciok', 10000).then(() => {
           this.send('setoption name UCI_AnalyseMode value true');
           this.send('setoption name MultiPV value 1');
           this.send('setoption name Threads value 1');
           this.send('isready');
 
-          this.waitForLine((line) => line === 'readyok').then(() => {
-            console.log('[ChessDex] Stockfish engine ready');
+          this.waitForLine((line) => line === 'readyok', 10000).then(() => {
             this.isReady = true;
             resolve();
           });
-        });
+        }).catch((err) => reject(err));
       } catch (error) {
         reject(error);
       }
@@ -98,16 +89,14 @@ class StockfishEngine {
 
   private waitForLine(
     predicate: (line: string) => boolean,
-    timeoutMs: number = 10000
+    timeoutMs = 10000
   ): Promise<string> {
     return new Promise((resolve, reject) => {
       let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
       const listener = (line: string) => {
         if (predicate(line)) {
-          if (timeoutId) {
-            clearTimeout(timeoutId);
-          }
+          if (timeoutId) clearTimeout(timeoutId);
           this.listeners.delete(listener);
           resolve(line);
         }
@@ -117,9 +106,7 @@ class StockfishEngine {
 
       timeoutId = setTimeout(() => {
         this.listeners.delete(listener);
-        reject(
-          new Error('[ChessDex] Stockfish timed out waiting for response')
-        );
+        reject(new Error('[ChessDex] Engine timed out waiting for output'));
       }, timeoutMs);
     });
   }
@@ -133,53 +120,68 @@ class StockfishEngine {
     return run;
   }
 
-  async evaluate(
-    fen: string,
-    depth: number = 15
-  ): Promise<{ score: number; bestMove: string }> {
-    return this.enqueue(
-      () =>
-        new Promise((resolve) => {
-          let bestMove = '';
-          let score = 0;
+  async evaluateFen(fen: string, depth = 10): Promise<{ score: number; bestMove: string }> {
+    if (!this.worker || !this.isReady) {
+      await this.init();
+    }
 
-          const listener = (line: string) => {
-            if (line.startsWith('info')) {
-              if (line.includes('score cp')) {
-                const cpMatch = line.match(/score cp (-?\d+)/);
-                if (cpMatch) {
-                  score = parseInt(cpMatch[1], 10);
-                }
-              } else if (line.includes('score mate')) {
-                const mateMatch = line.match(/score mate (-?\d+)/);
-                if (mateMatch) {
-                  const mateIn = parseInt(mateMatch[1], 10);
-                  score =
-                    mateIn > 0 ? 10000 - mateIn * 100 : -10000 - mateIn * 100;
-                }
+    return this.enqueue(async () => {
+      this.send('isready');
+      try {
+        await this.waitForLine((line) => line === 'readyok', 3000);
+      } catch {
+        // Continue if readyok flushes
+      }
+
+      return new Promise<{ score: number; bestMove: string }>((resolve) => {
+        let bestMove = '';
+        let lastScore = 0;
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+        const listener = (line: string) => {
+          if (line.startsWith('info')) {
+            if (line.includes('score cp')) {
+              const cpMatch = line.match(/score cp (-?\d+)/);
+              if (cpMatch) {
+                lastScore = parseInt(cpMatch[1], 10);
               }
-
-              const pvMatch = line.match(/ pv (\S+)/);
-              if (pvMatch) {
-                bestMove = pvMatch[1];
+            } else if (line.includes('score mate')) {
+              const mateMatch = line.match(/score mate (-?\d+)/);
+              if (mateMatch) {
+                const mateIn = parseInt(mateMatch[1], 10);
+                lastScore = mateIn > 0 ? 10000 - mateIn * 100 : -10000 - mateIn * 100;
               }
             }
 
-            if (line.startsWith('bestmove')) {
-              const moveMatch = line.match(/bestmove (\S+)/);
-              if (moveMatch && moveMatch[1] !== '(none)') {
-                bestMove = moveMatch[1];
-              }
-              this.listeners.delete(listener);
-              resolve({ score, bestMove: bestMove || '' });
+            const pvMatch = line.match(/ pv (\S+)/);
+            if (pvMatch) {
+              bestMove = pvMatch[1];
             }
-          };
+          }
 
-          this.listeners.add(listener);
-          this.send(`position fen ${fen}`);
-          this.send(`go depth ${depth}`);
-        })
-    );
+          if (line.startsWith('bestmove')) {
+            if (timeoutId) clearTimeout(timeoutId);
+            const moveMatch = line.match(/bestmove (\S+)/);
+            if (moveMatch && moveMatch[1] !== '(none)') {
+              bestMove = moveMatch[1];
+            }
+            this.listeners.delete(listener);
+            resolve({ score: lastScore, bestMove: bestMove || '' });
+          }
+        };
+
+        this.listeners.add(listener);
+
+        // Fallback timeout in case bestmove isn't emitted within 8 seconds
+        timeoutId = setTimeout(() => {
+          this.listeners.delete(listener);
+          resolve({ score: lastScore, bestMove: bestMove || '' });
+        }, 8000);
+
+        this.send(`position fen ${fen}`);
+        this.send(`go depth ${depth}`);
+      });
+    });
   }
 
   terminate(): void {
@@ -191,8 +193,6 @@ class StockfishEngine {
     }
   }
 }
-
-type PlayerColor = 'white' | 'black';
 
 function getSideToMove(fen: string): PlayerColor {
   const parts = fen.split(' ');
@@ -208,18 +208,20 @@ function toPlayerScore(
   return playerColor === 'white' ? whiteScore : -whiteScore;
 }
 
+/**
+ * Move quality classification thresholds (in centipawns)
+ */
 function classifyMove(cpLoss: number): MoveAnalysis['quality'] {
-  const absLoss = Math.abs(cpLoss);
-  if (absLoss <= THRESHOLDS.BEST) return 'best';
-  if (absLoss <= THRESHOLDS.EXCELLENT) return 'excellent';
-  if (absLoss <= THRESHOLDS.GOOD) return 'good';
-  if (absLoss <= THRESHOLDS.INACCURACY) return 'inaccuracy';
-  if (absLoss <= THRESHOLDS.MISTAKE) return 'mistake';
+  if (cpLoss <= 10) return 'best';
+  if (cpLoss <= 25) return 'excellent';
+  if (cpLoss <= 50) return 'good';
+  if (cpLoss <= 100) return 'inaccuracy';
+  if (cpLoss <= 200) return 'mistake';
   return 'blunder';
 }
 
-// Convert UCI move format (e.g., e2e4) to SAN (e.g., e4)
 function uciToSan(chess: Chess, uciMove: string): string {
+  if (!uciMove) return '';
   try {
     const tempChess = new Chess(chess.fen());
     const move = tempChess.move({
@@ -233,40 +235,82 @@ function uciToSan(chess: Chess, uciMove: string): string {
   }
 }
 
+function generateGameKey(pgn: string, playerColor: string): string {
+  let hash = 0;
+  const str = `${pgn.trim()}_${playerColor}`;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
+  }
+  return `game_${Math.abs(hash)}`;
+}
+
 export async function analyzeGame(
   pgn: string,
   playerColor: 'white' | 'black',
-  onProgress?: (progress: number, total: number) => void
+  onProgress?: (progress: number, total: number) => void,
+  platform: 'chesscom' | 'lichess' = 'chesscom'
 ): Promise<GameAnalysisResult> {
-  const engine = new StockfishEngine();
-  await engine.init();
-
   const chess = new Chess();
   try {
     chess.loadPgn(pgn);
   } catch (error) {
     console.error('[ChessDex] Failed to load PGN for analysis:', error);
-    engine.terminate();
     throw new Error('[ChessDex] Failed to load PGN for analysis');
   }
 
-  // Get all moves
   const history = chess.history({ verbose: true });
-  const positions: string[] = [];
+  if (history.length === 0) {
+    throw new Error('[ChessDex] PGN contains no moves for analysis');
+  }
 
-  // Reset and collect positions before each move
+  const gameKey = generateGameKey(pgn, playerColor);
+
+  // 1. Check cache (only accept valid non-empty cached game analysis with >0 accuracy)
+  const cachedGame = await dbService.getGameAnalysis(gameKey);
+  if (cachedGame && cachedGame.moveAnalyses && cachedGame.moveAnalyses.length > 0 && cachedGame.accuracy > 0) {
+    if (onProgress) {
+      onProgress(cachedGame.moveAnalyses.length, cachedGame.moveAnalyses.length);
+    }
+    return {
+      accuracy: cachedGame.accuracy,
+      moveAnalyses: cachedGame.moveAnalyses,
+      summary: cachedGame.summary,
+      averageCpLoss: cachedGame.averageCpLoss,
+      isCached: true,
+    };
+  }
+
+  // 2. Build positions array
+  const positions: string[] = [];
   chess.reset();
   positions.push(chess.fen());
-
   for (const move of history) {
     chess.move(move.san);
     positions.push(chess.fen());
   }
 
+  // 3. Prepare move pairs for player
+  const movePairs: { index: number; beforeFen: string; afterFen: string }[] = [];
+  for (let i = 0; i < history.length; i++) {
+    const isWhiteMove = i % 2 === 0;
+    const moveColor = isWhiteMove ? 'white' : 'black';
+    if (moveColor === playerColor) {
+      movePairs.push({ index: i, beforeFen: positions[i], afterFen: positions[i + 1] });
+    }
+  }
+
+  if (movePairs.length === 0) {
+    throw new Error('[ChessDex] No player moves found in game');
+  }
+
+  // 4. Run single Stockfish engine sequentially at depth 10 for ultra-fast analysis
+  const engine = new StockfishEngineInstance();
+  await engine.init();
+
   const moveAnalyses: MoveAnalysis[] = [];
   let totalCpLoss = 0;
-  let playerMoveCount = 0;
-
   const summary = {
     best: 0,
     excellent: 0,
@@ -277,56 +321,63 @@ export async function analyzeGame(
   };
 
   try {
-    // Analyze each position
-    for (let i = 0; i < history.length; i++) {
-      const move = history[i];
-      const isWhiteMove = i % 2 === 0;
-      const moveColor = isWhiteMove ? 'white' : 'black';
-
-      // Only analyze player's moves for accuracy
-      if (moveColor !== playerColor) {
-        continue;
-      }
-
-      playerMoveCount++;
-
+    for (let k = 0; k < movePairs.length; k++) {
+      const pair = movePairs[k];
       if (onProgress) {
-        onProgress(playerMoveCount, Math.ceil(history.length / 2));
+        onProgress(k + 1, movePairs.length);
       }
 
-      const positionBefore = positions[i];
-      const positionAfter = positions[i + 1];
-      const sideToMoveBefore = getSideToMove(positionBefore);
-      const sideToMoveAfter = getSideToMove(positionAfter);
+      // Check cached FENs or evaluate
+      let evalBeforeObj = await dbService.getFenEval(pair.beforeFen);
+      if (!evalBeforeObj) {
+        const res = await engine.evaluateFen(pair.beforeFen, 10);
+        evalBeforeObj = {
+          fen: pair.beforeFen,
+          depth: 10,
+          score: res.score,
+          bestMove: res.bestMove,
+          timestamp: Date.now(),
+        };
+        void dbService.setFenEval(evalBeforeObj);
+      }
 
-      // Get evaluation of best line from the position before the move
-      const evalBefore = await engine.evaluate(positionBefore, 17);
+      let evalAfterObj = await dbService.getFenEval(pair.afterFen);
+      if (!evalAfterObj) {
+        const res = await engine.evaluateFen(pair.afterFen, 10);
+        evalAfterObj = {
+          fen: pair.afterFen,
+          depth: 10,
+          score: res.score,
+          bestMove: res.bestMove,
+          timestamp: Date.now(),
+        };
+        void dbService.setFenEval(evalAfterObj);
+      }
 
-      // Get evaluation of the position after the played move
-      const evalAfter = await engine.evaluate(positionAfter, 17);
+      const move = history[pair.index];
+      const sideToMoveBefore = getSideToMove(pair.beforeFen);
+      const sideToMoveAfter = getSideToMove(pair.afterFen);
 
-      const evalBeforePlayer = toPlayerScore(
-        evalBefore.score,
-        sideToMoveBefore,
-        playerColor
-      );
-      const evalAfterPlayer = toPlayerScore(
-        evalAfter.score,
-        sideToMoveAfter,
-        playerColor
-      );
+      const rawEvalBeforePlayer = toPlayerScore(evalBeforeObj.score, sideToMoveBefore, playerColor);
+      const rawEvalAfterPlayer = toPlayerScore(evalAfterObj.score, sideToMoveAfter, playerColor);
 
-      // Centipawn loss is the drop from best line to played move
-      const cpLoss = Math.max(0, evalBeforePlayer - evalAfterPlayer);
+      // Clamp evaluations to [-1000, +1000] centipawns
+      const clampedBefore = Math.max(-1000, Math.min(1000, rawEvalBeforePlayer));
+      const clampedAfter = Math.max(-1000, Math.min(1000, rawEvalAfterPlayer));
+
+      // Calculate centipawn loss capped at max 350 cp per move
+      const rawCpLoss = Math.max(0, clampedBefore - clampedAfter);
+      const cpLoss = Math.min(350, rawCpLoss);
+
       const quality = classifyMove(cpLoss);
 
       const analysis: MoveAnalysis = {
-        moveNumber: Math.floor(i / 2) + 1,
+        moveNumber: Math.floor(pair.index / 2) + 1,
         move: move.san,
         playerColor,
-        evalBefore: evalBeforePlayer,
-        evalAfter: evalAfterPlayer,
-        bestMove: uciToSan(new Chess(positionBefore), evalBefore.bestMove),
+        evalBefore: clampedBefore,
+        evalAfter: clampedAfter,
+        bestMove: uciToSan(new Chess(pair.beforeFen), evalBeforeObj.bestMove),
         quality,
         cpLoss,
       };
@@ -334,43 +385,46 @@ export async function analyzeGame(
       moveAnalyses.push(analysis);
       totalCpLoss += cpLoss;
 
-      // Update summary
       switch (quality) {
-        case 'best':
-          summary.best++;
-          break;
-        case 'excellent':
-          summary.excellent++;
-          break;
-        case 'good':
-          summary.good++;
-          break;
-        case 'inaccuracy':
-          summary.inaccuracies++;
-          break;
-        case 'mistake':
-          summary.mistakes++;
-          break;
-        case 'blunder':
-          summary.blunders++;
-          break;
+        case 'best': summary.best++; break;
+        case 'excellent': summary.excellent++; break;
+        case 'good': summary.good++; break;
+        case 'inaccuracy': summary.inaccuracies++; break;
+        case 'mistake': summary.mistakes++; break;
+        case 'blunder': summary.blunders++; break;
       }
     }
   } finally {
     engine.terminate();
   }
 
-  // Calculate accuracy using a formula similar to chess.com
-  // Accuracy = 103.1668 * exp(-0.04354 * ACPL) - 3.1668
-  // Where ACPL is Average Centipawn Loss
-  const acpl = playerMoveCount > 0 ? totalCpLoss / playerMoveCount : 0;
+  // Calculate ACPL and Accuracy using standard Chess.com formula
+  const acpl = movePairs.length > 0 ? totalCpLoss / movePairs.length : 0;
   let accuracy = 103.1668 * Math.exp(-0.04354 * acpl) - 3.1668;
-  accuracy = Math.max(0, Math.min(100, accuracy)); // Clamp between 0-100
+  accuracy = Math.max(0, Math.min(100, accuracy));
 
-  return {
+  const result: GameAnalysisResult = {
     accuracy: Math.round(accuracy * 10) / 10,
     moveAnalyses,
     summary,
     averageCpLoss: Math.round(acpl * 10) / 10,
+    isCached: false,
   };
+
+  // Cache final game analysis result only if valid
+  if (result.accuracy > 0) {
+    const cacheData: CachedGameAnalysis = {
+      gameId: gameKey,
+      platform,
+      playerColor,
+      accuracy: result.accuracy,
+      averageCpLoss: result.averageCpLoss,
+      summary: result.summary,
+      moveAnalyses: result.moveAnalyses,
+      timestamp: Date.now(),
+    };
+    void dbService.setGameAnalysis(cacheData);
+  }
+
+  return result;
 }

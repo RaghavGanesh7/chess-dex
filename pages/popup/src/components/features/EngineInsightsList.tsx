@@ -1,8 +1,6 @@
-import React from 'react';
-// import { GlassCard } from '../ui/GlassCard'; // We might nest GlassCards or just use styled divs
+import type { ChessComGame } from '../../../../../services/apiService';
 import type { GameAnalysisResult } from '../../../../../services/engineAnalysisService';
 import type { PgnAnalyticsProfile } from '../../../../../services/pgnAnalyticsService';
-import type { ChessComGame } from '../../../../../services/apiService';
 
 interface EngineInsightsListProps {
     gameAnalysis: GameAnalysisResult | null;
@@ -28,17 +26,10 @@ export const EngineInsightsList = ({
     userColor
 }: EngineInsightsListProps) => {
 
-    const getQualityColor = (quality: string) => {
-        switch (quality) {
-            case 'blunder': return 'text-rose-500';
-            case 'mistake': return 'text-orange-500';
-            case 'inaccuracy': return 'text-yellow-500';
-            default: return 'text-slate-400';
-        }
-    };
+    const isLichess = lastGame?.url?.includes('lichess.org');
 
     return (
-        <div className="flex flex-col gap-6 ">
+        <div className="flex flex-col gap-6 font-sans">
 
             {/* --- OPPONENT TENDENCIES SECTION (Primary Option) --- */}
             <div className="space-y-3">
@@ -68,7 +59,7 @@ export const EngineInsightsList = ({
                     </div>
                 ) : opponentTendencies ? (
                     <div className="grid grid-cols-2 gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100">
-                        {/* Time Panic - Keep Rose/Red as it's a warning */}
+                        {/* Time Panic */}
                         <div className="col-span-2 p-3 rounded-xl bg-gradient-to-r from-rose-900/40 to-red-900/20 border border-rose-500/30 flex flex-col gap-1 shadow-md shadow-rose-900/10">
                             <div className="flex justify-between items-center">
                                 <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">Panic Rate</span>
@@ -80,7 +71,7 @@ export const EngineInsightsList = ({
                             <p className="text-[9px] text-rose-200/70 mt-0.5 font-medium">High blunder probability under 30s</p>
                         </div>
 
-                        {/* Endgame Skill - Use Primary so it matches theme */}
+                        {/* Endgame Skill */}
                         <div className="p-3 rounded-xl bg-primary-900/20 border border-primary-500/20 shadow-sm">
                             <span className="text-[9px] font-bold text-primary-300/80 block mb-1 uppercase tracking-wider">Endgame</span>
                             <span className={`text-sm font-black ${opponentTendencies.endgame.minorPieceSkill === 'Strong' ? 'text-primary-300' : 'text-slate-200'}`}>
@@ -88,7 +79,7 @@ export const EngineInsightsList = ({
                             </span>
                         </div>
 
-                        {/* Opening Prep - Keep Amber for caution/neutral */}
+                        {/* Opening Prep */}
                         <div className="p-3 rounded-xl bg-amber-900/20 border border-amber-500/20 shadow-sm">
                             <span className="text-[9px] font-bold text-amber-300/80 block mb-1 uppercase tracking-wider">Opening Prep</span>
                             <span className="text-sm font-black text-amber-200">
@@ -99,10 +90,17 @@ export const EngineInsightsList = ({
                 ) : null}
             </div>
 
-            {/* --- LAST GAME RECAP SECTION (Secondary Option) --- */}
+            {/* --- LAST GAME RECAP SECTION --- */}
             <div className="space-y-3 pt-6 border-t border-slate-800/50">
                 <div className="flex items-center justify-between px-1">
-                    <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Last Game Review</h3>
+                    <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Last Game Review</h3>
+                        {gameAnalysis?.isCached && (
+                            <span className="text-[9px] font-bold text-sky-400 bg-sky-500/20 px-1.5 py-0.5 rounded border border-sky-500/30">
+                                ⚡ INSTANT CACHE
+                            </span>
+                        )}
+                    </div>
                     {lastGame && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
                             {userColor?.toUpperCase()}
@@ -120,28 +118,27 @@ export const EngineInsightsList = ({
                             onClick={onStartAnalysis}
                             className="w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-colors flex items-center justify-center gap-2 group"
                         >
-                            <span>⚡</span> ANALYZE NOW
+                            <span>⚡</span> ANALYZE NOW (PARALLEL WORKERS)
                         </button>
                         <p className="text-[9px] text-center text-slate-500 font-medium leading-tight">
-                            Runs Stockfish 17 Lite @ Depth 17. Browser-based analysis may vary from cloud engines.
+                            Runs multi-worker Stockfish 17 @ Depth 17 with IndexedDB caching.
                         </p>
                     </div>
 
                 ) : isAnalyzing ? (
                     <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-700 space-y-3 relative overflow-hidden">
                         <div className="flex justify-between text-xs font-medium text-primary-300 relative z-10">
-                            <span>Deep Engine Analysis...</span>
+                            <span>Parallel Stockfish Worker Pool...</span>
                             <span>{Math.round((analysisProgress.total > 0 ? (analysisProgress.current / analysisProgress.total) * 100 : 0))}%</span>
                         </div>
                         <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden relative z-10">
                             <div className="h-full bg-primary-500 animate-pulse transition-all duration-300" style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }} />
                         </div>
-                        {/* Loading shimmer */}
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent skew-x-12 animate-shimmer pointer-events-none" />
                     </div>
                 ) : gameAnalysis ? (
                     <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        {/* Accuracy Hero Card - Use Primary for consistent branding */}
+                        {/* Accuracy Hero Card */}
                         <div className="p-4 rounded-xl bg-gradient-to-br from-primary-900/60 to-primary-800/60 border border-primary-500/30 flex flex-col items-center justify-center gap-1 relative overflow-hidden shadow-lg shadow-primary-900/20">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/20 blur-[50px] rounded-full pointer-events-none" />
                             <span className="text-[10px] font-bold text-primary-300 uppercase tracking-wider relative z-10">Accuracy</span>
@@ -150,9 +147,8 @@ export const EngineInsightsList = ({
 
                         {/* Move Quality Grid */}
                         <div className="grid grid-cols-3 gap-2">
-                            {['blunder', 'mistake', 'inaccuracy'].map(type => {
-                                const count = gameAnalysis.moveAnalyses.filter(m => m.quality === type).length;
-                                // Always render the grid, even if 0, for consistent layout - or gray out
+                            {['blunder', 'mistake', 'inaccuracy'].map((type) => {
+                                const count = gameAnalysis.moveAnalyses.filter((m) => m.quality === type).length;
                                 const color = type === 'blunder' ? 'text-rose-200' : type === 'mistake' ? 'text-amber-200' : 'text-yellow-200';
                                 const bg = type === 'blunder' ? 'bg-rose-600/30 border-rose-500/40' : type === 'mistake' ? 'bg-amber-600/30 border-amber-500/40' : 'bg-yellow-600/30 border-yellow-500/40';
                                 const labelColor = type === 'blunder' ? 'text-rose-300' : type === 'mistake' ? 'text-amber-300' : 'text-yellow-300';
@@ -162,15 +158,15 @@ export const EngineInsightsList = ({
                                         <span className={`text-xl font-black ${color} drop-shadow-sm`}>{count}</span>
                                         <span className={`text-[8px] font-bold uppercase opacity-90 ${labelColor}`}>{type}s</span>
                                     </div>
-                                )
+                                );
                             })}
                         </div>
 
                         <button
-                            onClick={() => chrome.tabs.create({ url: lastGame.url })}
+                            onClick={() => { void chrome.tabs.create({ url: lastGame.url }); }}
                             className="w-full py-2.5 text-[10px] font-bold text-primary-100 bg-primary-600/80 border border-primary-400/30 hover:bg-primary-500 rounded-lg transition-all flex items-center justify-center gap-2 shadow-lg shadow-primary-900/30"
                         >
-                            <span>↗</span> OPEN ON CHESS.COM
+                            <span>↗</span> OPEN ON {isLichess ? 'LICHESS' : 'CHESS.COM'}
                         </button>
                     </div>
                 ) : null}
