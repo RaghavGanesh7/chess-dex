@@ -8,6 +8,18 @@ import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint';
 import type { FixupConfigArray } from '@eslint/compat';
 
 export default [
+  // Global ignores MUST be the first item in flat config
+  {
+    ignores: [
+      '**/build/**',
+      '**/dist/**',
+      '**/dist-zip/**',
+      '**/node_modules/**',
+      '**/stockfish/**',
+      '**/*.iife.js',
+      'chrome-extension/manifest.js',
+    ],
+  },
   // Shared configs
   js.configs.recommended,
   ...tsConfigs.recommended,
@@ -22,15 +34,6 @@ export default [
     files: ['**/*.{ts,tsx}'],
     ...reactPlugin.configs.flat.recommended,
     ...reactPlugin.configs.flat['jsx-runtime'],
-  },
-  // Custom config
-  {
-    ignores: [
-      '**/build/**',
-      '**/dist/**',
-      '**/node_modules/**',
-      'chrome-extension/manifest.js',
-    ],
   },
   {
     files: ['**/*.{ts,tsx}'],

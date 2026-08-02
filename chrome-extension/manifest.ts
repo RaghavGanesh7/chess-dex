@@ -34,7 +34,7 @@ const manifest = {
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>'],
-  permissions: ['storage', 'tabs', 'notifications', 'sidePanel'],
+  permissions: ['storage', 'tabs'],
   background: {
     service_worker: 'background.js',
     type: 'module',
@@ -50,6 +50,10 @@ const manifest = {
     {
       matches: ['https://www.chess.com/*'],
       js: ['content/chess.iife.js'],
+    },
+    {
+      matches: ['https://lichess.org/*'],
+      js: ['content/lichess.iife.js'],
     },
     {
       matches: ['http://*/*', 'https://*/*', '<all_urls>'],

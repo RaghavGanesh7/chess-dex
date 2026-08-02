@@ -1,53 +1,54 @@
 import 'webextension-polyfill';
 
-// Track which tabs have already triggered the side panel
 const triggeredTabs = new Set<number>();
-// Listen for tab updates to detect navigation to chess.com
+
+// Listen for tab updates to detect navigation to chess.com or lichess.org
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  // Check if the tab has finished loading and is on chess.com
-  if (changeInfo.status === 'complete' && tab.url?.includes('chess.com')) {
+  if (
+    changeInfo.status === 'complete' &&
+    tab.url &&
+    (tab.url.includes('chess.com') || tab.url.includes('lichess.org'))
+  ) {
     triggeredTabs.add(tabId);
-    await chrome.sidePanel.setOptions({
-      tabId,
-      path: 'side-panel/index.html',
-      enabled: true,
-    });
-  }
-});
-
-// Clean up the triggered tabs set when tabs are closed
-chrome.tabs.onRemoved.addListener(async (tabId) => {
-  if (triggeredTabs.has(tabId)) {
-    triggeredTabs.delete(tabId);
-
-    // Check if there are any other tabs still on chess.com
-    const allTabs = await chrome.tabs.query({});
-    const hasChessComTab = allTabs.some((t) => t.url?.includes('chess.com'));
-
-    // Only clear the opponent data if no chess.com tabs remain
-    if (!hasChessComTab) {
-      chrome.storage.local.remove('currentOpponent');
+    if (chrome.sidePanel && typeof chrome.sidePanel.setOptions === 'function') {
+      try {
+        await chrome.sidePanel.setOptions({
+          tabId,
+          path: 'side-panel/index.html',
+          enabled: true,
+        });
+      } catch (err) {
+        console.debug('[ChessDex] sidePanel setOptions not supported:', err);
+      }
     }
   }
 });
 
-// Also clean up when tabs are navigated away from chess.com
+// Clean up triggered tabs set when tabs are closed
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if (triggeredTabs.has(tabId)) {
+    triggeredTabs.delete(tabId);
+
+    const allTabs = await chrome.tabs.query({});
+    const hasSupportedTab = allTabs.some(
+      (t) => t.url?.includes('chess.com') || t.url?.includes('lichess.org')
+    );
+
+    if (!hasSupportedTab) {
+      void chrome.storage.local.remove('currentOpponent');
+    }
+  }
+});
+
+// Clean up when tabs are navigated away from supported sites
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (
     changeInfo.status === 'complete' &&
     tab.url &&
     !tab.url.includes('chess.com') &&
+    !tab.url.includes('lichess.org') &&
     triggeredTabs.has(tabId)
   ) {
     triggeredTabs.delete(tabId);
-
-    // Check if there are any other tabs still on chess.com
-    const activeTab = await chrome.tabs.query({
-      active: true,
-      lastFocusedWindow: true,
-    });
-
-    return activeTab[0]?.url?.includes('chess.com');
   }
-  return false;
 });
