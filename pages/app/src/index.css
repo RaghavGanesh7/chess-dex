@@ -1,0 +1,82 @@
+@import "@extension/ui/global.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * One neutral light theme and one neutral dark theme. Colour carries meaning
+ * only: green and red for results, amber for account signals.
+ */
+:root {
+  color-scheme: light;
+  --page: 247 247 245;
+  --surface: 255 255 255;
+  --raised: 241 240 238;
+  --line: 214 213 210;
+  --fg: 29 29 27;
+  --muted: 92 91 88;
+  --accent: 23 87 166;
+  --accent-fg: 255 255 255;
+  --good: 50 122 38;
+  --bad: 190 52 44;
+  --warn: 146 92 0;
+  --draw: 140 139 136;
+  --dex: 196 43 43;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: 28 27 25;
+    --surface: 38 37 34;
+    --raised: 51 49 46;
+    --line: 69 66 62;
+    --fg: 236 235 233;
+    --muted: 168 166 162;
+    --accent: 142 184 255;
+    --accent-fg: 18 22 30;
+    --good: 129 182 76;
+    --bad: 229 105 95;
+    --warn: 227 170 61;
+    --draw: 143 141 138;
+    --dex: 238 96 90;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: 28 27 25;
+  --surface: 38 37 34;
+  --raised: 51 49 46;
+  --line: 69 66 62;
+  --fg: 236 235 233;
+  --muted: 168 166 162;
+  --accent: 142 184 255;
+  --accent-fg: 18 22 30;
+  --good: 129 182 76;
+  --bad: 229 105 95;
+  --warn: 227 170 61;
+  --draw: 143 141 138;
+  --dex: 238 96 90;
+}
+
+body {
+  background: rgb(var(--page));
+  color: rgb(var(--fg));
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+body[data-view="popup"] {
+  width: 320px;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+a {
+  color: rgb(var(--accent));
+}

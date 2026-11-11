@@ -1,120 +1,109 @@
 # ChessDex
 
-ChessDex is a Chrome extension that acts as a real-time analytics companion for live chess games on Chess.com and Lichess. When playing or observing a live match, ChessDex detects current game details, opponent statistics, opening classifications, and Stockfish engine evaluation insights via an integrated popup and background service workers.
+ChessDex is a Chrome extension that tells you who you are playing on Chess.com and Lichess. A small card on the game page gives a one-line verdict on your opponent and a few facts; the side panel has the full report; and every opponent you face is saved to your own Dex with your record, notes and tags.
 
----
+It is free, has no account and no server. It reads public data only, and everything it stores stays in your browser.
 
-## Key Features
+## What it does
 
-- **Opponent Analytics**: Automatic username detection and public stat summaries using official platform APIs.
-- **Engine Evaluation**: Integrated Stockfish 17.1 WebAssembly engine providing evaluation metrics and move insights.
-- **Opening Identification**: ECO-based opening detection with direct links to theory databases.
-- **Visual Analytics**: Interactive win progress visualization, evaluation graphs, and grandmaster profile match-ups.
-- **Multi-Threaded Calculation**: Offloaded background computations using dedicated Web Worker pools.
-- **Cross-Platform Support**: Injected content scripts designed for both Chess.com and Lichess.
-- **Customization**: Built-in glassmorphism theme system with customizable UI themes and localization options.
+**On the game page**
+- A pill beside the opponent's name (rating and last five results) and a card with:
+  - a verdict line, for example "On a 4-game losing streak · often loses on time";
+  - rating and peak for the time control being played;
+  - last ten results;
+  - account age;
+  - how their losses end (on time, resignation, checkmate, abandonment);
+  - their most-played opening against your colour;
+  - neutral account signals (new account, fast rating climb, unusually high win rate);
+  - your record against them, and a "seen before" marker with your notes on a rematch.
+- The card sits in free space under the board when there is room. Otherwise it appears over the move list for a few seconds and folds back into the pill. Drag it by its top edge to move it; the spot is remembered.
+- `Alt+Shift+D` shows or hides it.
+- If the opponent cannot be detected, the card asks for a username instead of failing silently.
 
----
+**In the side panel**
+- The full scouting report: all ratings, form, results by colour, how games end, top openings for each colour, account signals and player-type badges with the statistic behind each one.
+- Look up any username on either site.
+- A review of your own last finished game: where it turned, your key mistakes, and a link to the full analysis on Lichess.
 
-## Tech Stack
+**The Dex**
+- Every opponent you face, numbered in the order you met them, with head-to-head record, games, notes and tags.
+- Search, filter by site or tag, sort; export and import as JSON.
 
-- **Core**: React 19, TypeScript, Tailwind CSS
-- **Build System**: Vite, Turborepo, pnpm
-- **Engine**: Stockfish 17.1 (Lite WebAssembly)
-- **State & Storage**: Chrome Storage API wrapper (`@extension/storage`)
-- **Internationalization**: Built-in i18n support (`@extension/i18n`)
+## Fair play
 
----
+- The chess engine (Stockfish 17.1, bundled) only ever runs on games that are already finished. ChessDex never evaluates a position from a game in progress.
+- Everything shown during a game comes from the opponent's public profile and past games.
+- "Hide during the game, show after" in the settings keeps the card closed until the game is over, for players who would rather see nothing while playing.
+- Account signals are plain facts (account age, rating change, win rate). ChessDex does not score or label anyone as a cheater.
 
-## Project Structure
+Check the fair-play rules of the site you play on and use the settings to match them.
+
+## Privacy and permissions
+
+| Permission | Why |
+| --- | --- |
+| `storage` | Settings and the Dex, kept in the browser |
+| `sidePanel` | The full report beside the game |
+| `https://www.chess.com/*`, `https://lichess.org/*` | Read the usernames on the game page and draw the card |
+| `https://api.chess.com/*` | Chess.com's public data API |
+
+ChessDex makes requests only to the [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) and the [Lichess API](https://lichess.org/api), without credentials. It does not run on any other website.
+
+## How it is built
 
 ```text
-chessDex/
-├── chrome-extension/         # Extension manifest, background service worker, static assets
-├── pages/                    # Extension UI entry points
-│   ├── popup/                # Extension popup interface and components
-│   ├── options/              # Extension configuration page
-│   ├── side-panel/           # Chrome side-panel interface
-│   ├── new-tab/              # New tab override interface
-│   ├── devtools/             # Custom DevTools entry point
-│   └── content/              # Injected content scripts for Chess.com and Lichess
-├── packages/                 # Monorepo shared packages
-│   ├── dev-utils/            # Build and development utilities
-│   ├── env/                  # Environment variable handling
-│   ├── hmr/                  # Hot module replacement utilities
-│   ├── i18n/                 # Internationalization helpers
-│   ├── module-manager/       # Internal module management
-│   ├── shared/               # Shared utilities, types, and constants
-│   ├── storage/              # Typed Chrome storage wrapper
-│   ├── ui/                   # Shared UI component library
-│   ├── vite-config/          # Shared Vite configuration presets
-│   └── zipper/               # Automated ZIP build packager
-├── services/                 # Business logic and external API services
-│   ├── apiService.ts         # Chess.com published API integrations
-│   ├── dbService.ts          # Local storage and state persistence
-│   ├── engineAnalysisService.ts # Stockfish engine integration logic
-│   ├── lichessApiService.ts # Lichess API integrations
-│   ├── pgnAnalysisService.ts # PGN parsing and move analysis
-│   └── workerPool.ts         # Multi-threaded Web Worker pool manager
-└── dist/                     # Extension build output directory
+chess-dex/
+├── chrome-extension/        Manifest and background service worker
+│   └── src/background/      Fetching, analysis, caching, Dex recording
+├── pages/
+│   ├── content/             Scripts injected into Chess.com and Lichess
+│   │   └── src/
+│   │       ├── selectors.ts Every assumption about the two sites' markup
+│   │       ├── card.ts      The pill and card (plain DOM in a shadow root)
+│   │       └── core.ts      Lifecycle: detect the game, ask the worker, draw
+│   └── app/                 React pages: popup, side panel, Dex, welcome
+├── services/                Shared logic
+│   ├── chesscom.ts, lichess.ts   Public API clients, normalised to one game shape
+│   ├── scout.ts             Report, signals, badges, verdict, card view (pure)
+│   ├── scoutService.ts      Fetch with a 10-minute cache
+│   ├── dex.ts               The Dex (IndexedDB)
+│   ├── review.ts            Post-game review summary
+│   └── engineAnalysisService.ts  Stockfish over a finished game
+├── tests/                   Unit tests and saved page snapshots
+└── packages/                Build tooling (Vite, Tailwind, HMR, i18n, zip)
 ```
 
----
+The content scripts are about 14 KB each, load at `document_idle`, do nothing on pages that are not games, and never poll. All network requests and analysis run in the background worker.
 
-## Getting Started
+### When a site changes its page
 
-### Prerequisites
+`pages/content/src/selectors.ts` is the only file that knows the markup of Chess.com and Lichess. `tests/selectors.test.ts` runs it against saved snapshots in `tests/fixtures/`. To fix a breakage: save a fresh snapshot, watch the test fail, update the selectors.
 
-- Node.js >= 22.15.1
-- pnpm >= 10.11.0
+`tests/fixtures/chesscom-live.html` is reconstructed by hand from the captured page skeleton, because a game in progress could not be captured automatically. Replace it with a real capture when you can.
 
-### Installation
+## Development
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/RaghavGanesh7/chess-dex.git
-   cd chessDex
-   ```
+Requirements: Node.js 22.15.1 or later, pnpm 10.11.0 or later.
 
-2. Install dependencies:
-   ```bash
-   pnpm install
-   ```
-
-### Development
-
-Run the development server with Hot Module Replacement (HMR):
+```bash
+pnpm install
+```
 
 ```bash
 pnpm dev
 ```
 
-To run in Firefox mode:
+Then open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the `dist` directory.
 
-```bash
-pnpm dev:firefox
-```
-
-### Loading the Extension in Chrome
-
-1. Build the development version (`pnpm dev`) or production version (`pnpm build`).
-2. Open Chrome and navigate to `chrome://extensions`.
-3. Enable **Developer mode** using the toggle switch in the top right.
-4. Click **Load unpacked** and select the `dist` directory in the repository root.
-
----
-
-## Scripts & Commands
-
-- `pnpm dev`: Start the development server for Chrome.
-- `pnpm build`: Build the extension for production release.
-- `pnpm zip`: Build production output and package it into a `.zip` artifact under `dist-zip/`.
-- `pnpm type-check`: Run TypeScript type checking across all monorepo packages.
-- `pnpm lint`: Run ESLint analysis across workspace files.
-- `pnpm format`: Format files using Prettier.
-
----
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Build in watch mode with reload |
+| `pnpm build` | Production build into `dist/` |
+| `pnpm zip` | Production build and a zip in `dist-zip/` |
+| `pnpm test` | Unit tests |
+| `pnpm type-check` | TypeScript across the workspace |
+| `pnpm lint` | ESLint across the workspace |
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

@@ -1,13 +1,13 @@
 {
   "name": "chess-dex",
-  "version": "0.6.0",
-  "description": "ChessDex, you companion in the world of chess",
+  "version": "1.0.0",
+  "description": "ChessDex: know who you are playing on Chess.com and Lichess",
   "license": "MIT",
   "private": true,
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "https://github.com/Jonghakseo/chrome-extension-boilerplate-react-vite.git"
+    "url": "https://github.com/RaghavGanesh7/chess-dex.git"
   },
   "type": "module",
   "scripts": {
@@ -35,14 +35,13 @@
     "copy-env": "bash bash-scripts/copy_env.sh",
     "set-global-env": "bash bash-scripts/set_global_env.sh",
     "module-manager": "pnpm -F module-manager start",
-    "postinstall": "pnpm copy-env"
+    "postinstall": "pnpm copy-env",
+    "test": "vitest run"
   },
   "dependencies": {
-    "axios": "^1.13.2",
     "chess.js": "^1.4.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "stockfish": "^17.1.0"
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@eslint/compat": "^1.2.9",
@@ -66,11 +65,13 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-tailwindcss": "^3.18.0",
+    "fake-indexeddb": "^6.2.8",
     "fast-glob": "^3.3.3",
     "fflate": "^0.8.2",
     "globals": "^16.1.0",
     "husky": "^9.1.7",
     "jiti": "^2.4.2",
+    "jsdom": "^26.1.0",
     "lint-staged": "^16.0.0",
     "postcss": "^8.5.3",
     "postcss-load-config": "^6.0.1",
@@ -85,7 +86,8 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.32.1",
     "vite": "^6.3.6",
-    "vite-plugin-node-polyfills": "^0.23.0"
+    "vite-plugin-node-polyfills": "^0.23.0",
+    "vitest": "^3.2.7"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json}": [

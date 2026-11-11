@@ -1,54 +1,222 @@
-import 'webextension-polyfill';
+import {
+  getEntry,
+  recordEncounter,
+  reconcileWithGames,
+} from "../../../services/dex";
+import { buildReport, toCardView } from "../../../services/scout";
+import {
+  loadMyGames,
+  loadPlayer,
+  resolveTimeClass,
+} from "../../../services/scoutService";
+import { getMe, getSettings, setMe } from "../../../services/settings";
+import { dexKey } from "../../../services/types";
+import type {
+  CurrentScout,
+  Platform,
+  RuntimeMessage,
+  ScoutRequest,
+  ScoutResponse,
+  TabMessage,
+} from "../../../services/types";
 
-const triggeredTabs = new Set<number>();
+/**
+ * Background service worker. All network requests and analysis happen here so
+ * the scripts injected into Chess.com and Lichess stay tiny.
+ */
 
-// Listen for tab updates to detect navigation to chess.com or lichess.org
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (
-    changeInfo.status === 'complete' &&
-    tab.url &&
-    (tab.url.includes('chess.com') || tab.url.includes('lichess.org'))
-  ) {
-    triggeredTabs.add(tabId);
-    if (chrome.sidePanel && typeof chrome.sidePanel.setOptions === 'function') {
-      try {
-        await chrome.sidePanel.setOptions({
-          tabId,
-          path: 'side-panel/index.html',
-          enabled: true,
-        });
-      } catch (err) {
-        console.debug('[ChessDex] sidePanel setOptions not supported:', err);
-      }
+const SUPPORTED = /^https:\/\/(www\.chess\.com|lichess\.org)\//;
+const RECONCILE_GAP = 60_000;
+const lastReconcile: Partial<Record<Platform, number>> = {};
+
+const saveCurrent = async (current: CurrentScout): Promise<void> => {
+  try {
+    await chrome.storage.session.set({ currentScout: current });
+  } catch {
+    // The side panel simply shows nothing new.
+  }
+};
+
+const reconcile = async (platform: Platform, force = false): Promise<void> => {
+  const now = Date.now();
+  if (!force && now - (lastReconcile[platform] ?? 0) < RECONCILE_GAP) return;
+  lastReconcile[platform] = now;
+  const me = (await getMe())[platform];
+  if (!me) return;
+  try {
+    await reconcileWithGames(platform, await loadMyGames(platform, me));
+  } catch (error) {
+    console.debug("[ChessDex] Could not update Dex results:", error);
+  }
+};
+
+const handleScout = async (request: ScoutRequest): Promise<ScoutResponse> => {
+  const settings = await getSettings();
+  const stored = await getMe();
+  let myName = stored[request.platform] ?? null;
+  let spectating = request.spectating ?? false;
+
+  // The player at the bottom of the board is the user, unless a different
+  // username is already known, in which case the user is watching a game.
+  if (request.me) {
+    if (!myName && !spectating) {
+      myName = request.me;
+      await setMe(request.platform, request.me);
+    } else if (myName && myName.toLowerCase() !== request.me.toLowerCase()) {
+      spectating = true;
     }
   }
-});
+  if (myName && myName.toLowerCase() === request.username.toLowerCase())
+    spectating = true;
 
-// Clean up triggered tabs set when tabs are closed
-chrome.tabs.onRemoved.addListener(async (tabId) => {
-  if (triggeredTabs.has(tabId)) {
-    triggeredTabs.delete(tabId);
-
-    const allTabs = await chrome.tabs.query({});
-    const hasSupportedTab = allTabs.some(
-      (t) => t.url?.includes('chess.com') || t.url?.includes('lichess.org')
+  try {
+    const data = await loadPlayer(
+      request.platform,
+      request.username,
+      request.force,
     );
+    const timeClass = resolveTimeClass(
+      data.profile,
+      request.timeClass,
+      request.shownRating,
+    );
+    const report = buildReport(data.profile, data.games, {
+      timeClass,
+      me: myName,
+      gamesUnavailable: data.gamesUnavailable,
+    });
+    const key = dexKey(request.platform, data.profile.username);
 
-    if (!hasSupportedTab) {
-      void chrome.storage.local.remove('currentOpponent');
-    }
+    const entry =
+      !spectating && settings.recordDex
+        ? await recordEncounter({
+            platform: request.platform,
+            username: data.profile.username,
+            gameId: request.gameId ?? null,
+            encounter: {
+              timeClass: report.timeClass,
+              myColor: request.myColor ?? undefined,
+              opponentRating: report.rating?.current ?? null,
+            },
+            snapshot: {
+              avatar: data.profile.avatar,
+              title: data.profile.title,
+              country: data.profile.country,
+              rating: report.rating?.current,
+              timeClass: report.timeClass,
+              badges: report.badges,
+              joinedAt: data.profile.joinedAt,
+            },
+          })
+        : ((await getEntry(key)) ?? null);
+
+    await saveCurrent({ request, report, at: Date.now() });
+    if (!spectating) void reconcile(request.platform);
+    return {
+      ok: true,
+      card: toCardView(report, {
+        myColor: request.myColor,
+        entry,
+        chips: settings.chips,
+      }),
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Something went wrong while loading this player.";
+    await saveCurrent({
+      request,
+      report: null,
+      error: message,
+      at: Date.now(),
+    });
+    return { ok: false, error: message };
   }
+};
+
+chrome.runtime.onMessage.addListener(
+  (message: RuntimeMessage, sender, sendResponse) => {
+    switch (message?.type) {
+      case "scout":
+        void handleScout(message).then(sendResponse);
+        return true;
+      case "gameOver":
+        // Archives lag a little behind the end of a game.
+        setTimeout(() => void reconcile(message.platform, true), 20_000);
+        void chrome.storage.session
+          .set({ lastGameOver: { platform: message.platform, at: Date.now() } })
+          .catch(() => undefined);
+        return false;
+      case "reconcile":
+        void Promise.all([reconcile("chesscom"), reconcile("lichess")]).then(
+          () => sendResponse({ ok: true }),
+        );
+        return true;
+      case "openPanel":
+        // Must run inside the click that sent the message.
+        if (sender.tab?.id !== undefined && chrome.sidePanel?.open) {
+          void chrome.sidePanel
+            .open({ tabId: sender.tab.id })
+            .catch(() => undefined);
+        }
+        return false;
+      case "getMe":
+        void getMe().then(sendResponse);
+        return true;
+      default:
+        return false;
+    }
+  },
+);
+
+const tell = (tabId: number, message: TabMessage): void => {
+  chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+};
+
+// Chess.com changes games without reloading the page; let its content script know.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url && SUPPORTED.test(changeInfo.url))
+    tell(tabId, { type: "urlChanged" });
 });
 
-// Clean up when tabs are navigated away from supported sites
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (
-    changeInfo.status === 'complete' &&
-    tab.url &&
-    !tab.url.includes('chess.com') &&
-    !tab.url.includes('lichess.org') &&
-    triggeredTabs.has(tabId)
-  ) {
-    triggeredTabs.delete(tabId);
+chrome.commands?.onCommand.addListener((command, tab) => {
+  if (command === "toggle-card" && tab?.id !== undefined)
+    tell(tab.id, { type: "toggleCard" });
+});
+
+chrome.runtime.onInstalled.addListener((details) => {
+  void chrome.sidePanel
+    ?.setPanelBehavior({ openPanelOnActionClick: false })
+    .catch(() => undefined);
+
+  if (details.reason === "install") {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("app/welcome.html") });
+    return;
+  }
+  if (details.reason === "update") {
+    // Carry the username over from versions before 1.0 and drop their leftovers.
+    void chrome.storage.local
+      .get(["myUsername", "platform", "whatsNewSeen"])
+      .then(async (old) => {
+        if (typeof old.myUsername === "string" && old.myUsername) {
+          const platform: Platform =
+            old.platform === "lichess" ? "lichess" : "chesscom";
+          if (!(await getMe())[platform]) await setMe(platform, old.myUsername);
+        }
+        await chrome.storage.local.remove([
+          "currentOpponent",
+          "myUsername",
+          "platform",
+          "theme",
+        ]);
+        if (
+          !old.whatsNewSeen &&
+          details.previousVersion &&
+          details.previousVersion.startsWith("0.")
+        ) {
+          await chrome.storage.local.set({ whatsNew: true });
+        }
+      });
   }
 });

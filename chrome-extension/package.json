@@ -1,6 +1,6 @@
 {
   "name": "chrome-extension",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "chrome extension - core settings",
   "type": "module",
   "private": true,
@@ -21,8 +21,7 @@
   "dependencies": {
     "@extension/env": "workspace:*",
     "@extension/shared": "workspace:*",
-    "@extension/storage": "workspace:*",
-    "webextension-polyfill": "^0.12.0"
+    "@extension/storage": "workspace:*"
   },
   "devDependencies": {
     "@extension/dev-utils": "workspace:*",

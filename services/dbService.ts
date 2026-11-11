@@ -8,8 +8,8 @@ export interface CachedFenEval {
 
 export interface CachedGameAnalysis {
   gameId: string;
-  platform: 'chesscom' | 'lichess';
-  playerColor: 'white' | 'black';
+  platform: "chesscom" | "lichess";
+  playerColor: "white" | "black";
   accuracy: number;
   averageCpLoss: number;
   summary: {
@@ -23,20 +23,26 @@ export interface CachedGameAnalysis {
   moveAnalyses: Array<{
     moveNumber: number;
     move: string;
-    playerColor: 'white' | 'black';
+    playerColor: "white" | "black";
     evalBefore: number;
     evalAfter: number;
     bestMove: string;
-    quality: 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+    quality:
+      | "best"
+      | "excellent"
+      | "good"
+      | "inaccuracy"
+      | "mistake"
+      | "blunder";
     cpLoss: number;
   }>;
   timestamp: number;
 }
 
-const DB_NAME = 'ChessDexDB';
-const DB_VERSION = 5; // Bump to version 5 to purge previous invalid evaluations
-const STORE_FEN_EVALS = 'fen_evaluations';
-const STORE_GAME_ANALYSES = 'game_analyses';
+const DB_NAME = "ChessDexDB";
+const DB_VERSION = 6; // Bumped when cached evaluations must be discarded (6: review depth and accuracy changed)
+const STORE_FEN_EVALS = "fen_evaluations";
+const STORE_GAME_ANALYSES = "game_analyses";
 
 class DBService {
   private dbPromise: Promise<IDBDatabase> | null = null;
@@ -45,8 +51,12 @@ class DBService {
     if (this.dbPromise) return this.dbPromise;
 
     this.dbPromise = new Promise((resolve, reject) => {
-      if (typeof indexedDB === 'undefined') {
-        reject(new Error('[ChessDex] IndexedDB is not supported in this environment'));
+      if (typeof indexedDB === "undefined") {
+        reject(
+          new Error(
+            "[ChessDex] IndexedDB is not supported in this environment",
+          ),
+        );
         return;
       }
 
@@ -58,12 +68,12 @@ class DBService {
         if (db.objectStoreNames.contains(STORE_FEN_EVALS)) {
           db.deleteObjectStore(STORE_FEN_EVALS);
         }
-        db.createObjectStore(STORE_FEN_EVALS, { keyPath: 'fen' });
+        db.createObjectStore(STORE_FEN_EVALS, { keyPath: "fen" });
 
         if (db.objectStoreNames.contains(STORE_GAME_ANALYSES)) {
           db.deleteObjectStore(STORE_GAME_ANALYSES);
         }
-        db.createObjectStore(STORE_GAME_ANALYSES, { keyPath: 'gameId' });
+        db.createObjectStore(STORE_GAME_ANALYSES, { keyPath: "gameId" });
       };
 
       request.onsuccess = () => {
@@ -71,7 +81,7 @@ class DBService {
       };
 
       request.onerror = () => {
-        console.error('[ChessDex] IndexedDB failed to open:', request.error);
+        console.error("[ChessDex] IndexedDB failed to open:", request.error);
         reject(request.error);
       };
     });
@@ -83,7 +93,7 @@ class DBService {
     try {
       const db = await this.getDB();
       return new Promise((resolve) => {
-        const transaction = db.transaction(STORE_FEN_EVALS, 'readonly');
+        const transaction = db.transaction(STORE_FEN_EVALS, "readonly");
         const store = transaction.objectStore(STORE_FEN_EVALS);
         const request = store.get(fen);
 
@@ -104,7 +114,7 @@ class DBService {
     try {
       const db = await this.getDB();
       return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_FEN_EVALS, 'readwrite');
+        const transaction = db.transaction(STORE_FEN_EVALS, "readwrite");
         const store = transaction.objectStore(STORE_FEN_EVALS);
         const request = store.put(evalData);
 
@@ -112,7 +122,7 @@ class DBService {
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('[ChessDex] Failed to save FEN eval to cache:', error);
+      console.warn("[ChessDex] Failed to save FEN eval to cache:", error);
     }
   }
 
@@ -120,13 +130,18 @@ class DBService {
     try {
       const db = await this.getDB();
       return new Promise((resolve) => {
-        const transaction = db.transaction(STORE_GAME_ANALYSES, 'readonly');
+        const transaction = db.transaction(STORE_GAME_ANALYSES, "readonly");
         const store = transaction.objectStore(STORE_GAME_ANALYSES);
         const request = store.get(gameId);
 
         request.onsuccess = () => {
           const res = request.result as CachedGameAnalysis;
-          if (res && res.moveAnalyses && res.moveAnalyses.length > 0 && res.accuracy > 0) {
+          if (
+            res &&
+            res.moveAnalyses &&
+            res.moveAnalyses.length > 0 &&
+            res.accuracy > 0
+          ) {
             resolve(res);
           } else {
             resolve(null);
@@ -146,7 +161,7 @@ class DBService {
     try {
       const db = await this.getDB();
       return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_GAME_ANALYSES, 'readwrite');
+        const transaction = db.transaction(STORE_GAME_ANALYSES, "readwrite");
         const store = transaction.objectStore(STORE_GAME_ANALYSES);
         const request = store.put(analysisData);
 
@@ -154,19 +169,19 @@ class DBService {
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('[ChessDex] Failed to save game analysis to cache:', error);
+      console.warn("[ChessDex] Failed to save game analysis to cache:", error);
     }
   }
 
   async clearCache(): Promise<void> {
     try {
       const db = await this.getDB();
-      const tx1 = db.transaction(STORE_FEN_EVALS, 'readwrite');
+      const tx1 = db.transaction(STORE_FEN_EVALS, "readwrite");
       tx1.objectStore(STORE_FEN_EVALS).clear();
-      const tx2 = db.transaction(STORE_GAME_ANALYSES, 'readwrite');
+      const tx2 = db.transaction(STORE_GAME_ANALYSES, "readwrite");
       tx2.objectStore(STORE_GAME_ANALYSES).clear();
     } catch (err) {
-      console.warn('[ChessDex] Failed to clear cache:', err);
+      console.warn("[ChessDex] Failed to clear cache:", err);
     }
   }
 }
