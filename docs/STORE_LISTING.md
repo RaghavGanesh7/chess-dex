@@ -76,12 +76,12 @@ ChessDex does not collect or transmit user data. Usernames visible on the open g
 
 ## Screenshots (1280×800)
 
-In `docs/store/`. All player names and statistics in them are made-up example data.
+In `docs/store/`. All player names and statistics in them are made-up example data; the boards are the real sites.
 
-1. `card-lichess.png`: the card and pill on a real Lichess board. Lead with this one.
-2. `dex.png`: the Dex collection.
-3. `report.png`: the full scouting report.
-4. `welcome.png`: the welcome screen with the sample card.
-5. `settings.png`: settings.
+1. `card-chesscom.png`: the card and pill on a Chess.com board. Lead with this one.
+2. `card-lichess.png`: the card and pill on a Lichess board.
+3. `dex.png`: the Dex collection.
+4. `report.png`: the full scouting report.
+5. `welcome.png`: the welcome screen with the sample card.
 
-Still needed, taken by hand in a real game: the card on a Chess.com board. Chess.com blocks automated browsers, so it could not be generated.
+`settings.png` is a spare (the store shows at most five).

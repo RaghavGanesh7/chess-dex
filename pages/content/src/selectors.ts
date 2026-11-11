@@ -25,6 +25,8 @@ interface SiteAdapter {
   watched(root: ParentNode): Element[];
   opponent(root: ParentNode): string | null;
   bottomPlayer(root: ParentNode): string | null;
+  /** True when the page shows that nobody is logged in, so the game on screen cannot be the user's own. */
+  isLoggedOut(root: ParentNode): boolean;
   /** True when the page itself says who is logged in (so a missing name means "logged out"). */
   statesLoggedInUser: boolean;
   /** Logged-in user if the page states it, otherwise null. */
@@ -68,6 +70,7 @@ const CC_PLACEHOLDERS = new Set([
   "searching…",
 ]);
 const CC_GAME_OVER = [
+  ".player-game-over-component",
   ".game-over-modal-content",
   ".game-over-header-component",
   ".game-over-message-component",
@@ -83,6 +86,8 @@ const CC_RATING = [
   '[data-test-element="user-tagline-rating"]',
   ".user-tagline-rating",
   '[class*="cc-user-rating"]',
+  // Shown in place of the rating once the game is over.
+  ".rating-score-rating",
 ];
 /** Class on the clock of the side to move; the older /live#g= pages use the camel-case form. */
 const CC_RUNNING_CLOCK = ".clock-player-turn, .clock-playerTurn";
@@ -115,8 +120,22 @@ const chessCom: SiteAdapter = {
   // Chess.com game pages do not state the logged-in user in the markup.
   statesLoggedInUser: false,
   loggedInUser: () => null,
-  timeClass: (_root, pathname) =>
-    pathname.startsWith("/game/daily/") ? "daily" : null,
+  isLoggedOut: (root) =>
+    !!root.querySelector('a[href*="/login_and_go"], a.login[href*="/login"]'),
+  timeClass: (root, pathname) => {
+    if (pathname.startsWith("/game/daily/")) return "daily";
+    // Once the game has loaded, the opponent's name block says which rating it is showing.
+    if (!ccName(root, CC_TOP)) return null;
+    const type =
+      root
+        .querySelector(`${CC_TOP} [rating-type]`)
+        ?.getAttribute("rating-type") ?? "";
+    return (
+      (["bullet", "blitz", "rapid", "daily"] as const).find(
+        (timeClass) => timeClass === type,
+      ) ?? null
+    );
+  },
   shownRating: (root) => {
     const bar = root.querySelector(CC_TOP);
     if (!bar) return null;
@@ -208,6 +227,10 @@ const lichess: SiteAdapter = {
   opponent: (root) => liName(root, ".ruser-top"),
   bottomPlayer: (root) => liName(root, ".ruser-bottom"),
   statesLoggedInUser: true,
+  isLoggedOut: (root) =>
+    !((root as Document).body ?? root.querySelector("body"))?.getAttribute(
+      "data-user",
+    ),
   loggedInUser: (root) => {
     const body = (root as Document).body ?? root.querySelector("body");
     return (

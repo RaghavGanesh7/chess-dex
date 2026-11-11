@@ -79,7 +79,14 @@ The content scripts are about 14 KB each, load at `document_idle`, do nothing on
 
 `pages/content/src/selectors.ts` is the only file that knows the markup of Chess.com and Lichess. `tests/selectors.test.ts` runs it against saved snapshots in `tests/fixtures/`. To fix a breakage: save a fresh snapshot, watch the test fail, update the selectors.
 
-`tests/fixtures/chesscom-live.html` is reconstructed by hand from the captured page skeleton, because a game in progress could not be captured automatically. Replace it with a real capture when you can.
+The fixtures:
+
+| File | Source |
+| --- | --- |
+| `lichess-live.html` | Captured from a Lichess game in progress |
+| `chesscom-finished.html` | Captured from a finished Chess.com game, logged out |
+| `chesscom-skeleton.html` | Captured from a Chess.com game page before its data had loaded |
+| `chesscom-live.html` | The finished-game capture with the end-of-game parts removed by hand. Chess.com asks visitors to sign up before showing a game in progress, so this one is not a direct capture; replace it with one when you can. |
 
 ## Development
 

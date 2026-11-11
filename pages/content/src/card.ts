@@ -37,7 +37,7 @@ a.chip:hover{outline:1px solid var(--bd)}
 .note{margin-top:5px;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere;max-height:3.6em;overflow:hidden}
 .msg{margin:4px 0}
 .wide{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:5px;padding:6px 10px}
-.wide .verdict{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wide .verdict{margin:0}
 .wide .ft{margin:0}
 .wide .chips,.wide .note,.wide .msg,.wide form{grid-column:1/-1;margin:0}
 .wide .chips{grid-row:2}

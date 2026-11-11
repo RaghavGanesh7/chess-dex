@@ -78,7 +78,8 @@ export const start = (site: SiteAdapter): void => {
       shownRating: site.shownRating(document),
       myColor: site.myColor(document),
       // Typed-in lookups and games being watched are not the user's own games.
-      spectating: manualName !== null || watching,
+      inProgress: !site.isGameOver(document),
+      spectating: manualName !== null || watching || site.isLoggedOut(document),
       force,
     };
     const key = currentKey;

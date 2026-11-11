@@ -275,6 +275,8 @@ export interface ScoutRequest {
   /** Rating printed next to the opponent's name; identifies the time control when the page does not say. */
   shownRating?: number | null;
   myColor?: Color | null;
+  /** True while the game on the page is still being played. */
+  inProgress?: boolean;
   /** True when the user is only watching the game or looked the player up by hand. */
   spectating?: boolean;
   force?: boolean;

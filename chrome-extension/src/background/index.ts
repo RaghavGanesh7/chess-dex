@@ -56,13 +56,19 @@ const handleScout = async (request: ScoutRequest): Promise<ScoutResponse> => {
   let myName = stored[request.platform] ?? null;
   let spectating = request.spectating ?? false;
 
-  // The player at the bottom of the board is the user, unless a different
-  // username is already known, in which case the user is watching a game.
+  // Lichess states who is logged in. On Chess.com the player at the bottom of
+  // the board is taken to be the user, but only from a game that is being
+  // played: a finished game opened before the user is known could be anyone's.
   if (request.me) {
-    if (!myName && !spectating) {
+    if (myName) {
+      if (myName.toLowerCase() !== request.me.toLowerCase()) spectating = true;
+    } else if (
+      !spectating &&
+      (request.platform === "lichess" || request.inProgress)
+    ) {
       myName = request.me;
       await setMe(request.platform, request.me);
-    } else if (myName && myName.toLowerCase() !== request.me.toLowerCase()) {
+    } else {
       spectating = true;
     }
   }

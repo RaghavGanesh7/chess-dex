@@ -50,6 +50,25 @@ describe("Chess.com selectors", () => {
     expect(chessCom.watched(doc)).toHaveLength(2);
   });
 
+  it("reads a finished game as captured from the real site", () => {
+    const doc = load("chesscom-finished.html");
+    expect(chessCom.opponent(doc)).toBe("pouya21");
+    expect(chessCom.bottomPlayer(doc)).toBe("Hikaru");
+    // After the game the rating moves into the end-of-game block, without brackets.
+    expect(chessCom.shownRating(doc)).toBe(3093);
+    expect(chessCom.timeClass(doc, "/game/live/188647699045")).toBe("blitz");
+    expect(chessCom.myColor(doc)).toBe("white");
+    // The stopped clock still carries the "side to move" class, so the end-of-game elements decide.
+    expect(doc.querySelector(".clock-player-turn")).not.toBeNull();
+    expect(chessCom.isGameOver(doc)).toBe(true);
+    expect(chessCom.isLoggedOut(doc)).toBe(true);
+  });
+
+  it("does not treat a logged-in page as logged out", () => {
+    const doc = load("chesscom-live.html");
+    expect(chessCom.isLoggedOut(doc)).toBe(false);
+  });
+
   it("sees the game as over once no clock is running", () => {
     const doc = load("chesscom-live.html");
     doc
@@ -89,7 +108,11 @@ describe("Chess.com selectors", () => {
   it("knows a daily game from its URL", () => {
     const doc = load("chesscom-live.html");
     expect(chessCom.timeClass(doc, "/game/daily/123")).toBe("daily");
-    expect(chessCom.timeClass(doc, "/game/live/123")).toBeNull();
+    expect(chessCom.timeClass(doc, "/game/live/123")).toBe("blitz");
+    // The attribute holds a default before the game has loaded, so it is ignored then.
+    expect(
+      chessCom.timeClass(load("chesscom-skeleton.html"), "/game/live/123"),
+    ).toBeNull();
   });
 });
 
@@ -115,6 +138,7 @@ describe("Lichess selectors", () => {
     expect(lichess.timeClass(doc, "/tv/blitz")).toBe("blitz");
     expect(lichess.myColor(doc)).toBe("black");
     expect(lichess.loggedInUser(doc)).toBeNull();
+    expect(lichess.isLoggedOut(doc)).toBe(true);
     expect(lichess.isGameOver(doc)).toBe(false);
     expect(lichess.cardAnchor(doc)).not.toBeNull();
     expect(lichess.pillLimit(doc)?.textContent).toBe("2782");
