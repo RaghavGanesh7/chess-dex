@@ -64,7 +64,7 @@ describe("Chess.com selectors", () => {
     expect(chessCom.isLoggedOut(doc)).toBe(true);
   });
 
-  it("does not treat a logged-in page as logged out", () => {
+  it("is not logged out when the page has no log-in link", () => {
     const doc = load("chesscom-live.html");
     expect(chessCom.isLoggedOut(doc)).toBe(false);
   });
@@ -80,7 +80,7 @@ describe("Chess.com selectors", () => {
   it("finds the rating wherever Chess.com has kept it", () => {
     const doc = load("chesscom-live.html");
     const rating = doc.querySelector(
-      "#board-layout-player-top .cc-user-rating-white",
+      '#board-layout-player-top [data-user-block-part="rating"]',
     );
     if (!rating) throw new Error("fixture has no rating element");
     rating.textContent = "1184";
@@ -108,7 +108,8 @@ describe("Chess.com selectors", () => {
   it("knows a daily game from its URL", () => {
     const doc = load("chesscom-live.html");
     expect(chessCom.timeClass(doc, "/game/daily/123")).toBe("daily");
-    expect(chessCom.timeClass(doc, "/game/live/123")).toBe("blitz");
+    // The captured game in progress is a daily game, and the page says so.
+    expect(chessCom.timeClass(doc, "/game/live/123")).toBe("daily");
     // The attribute holds a default before the game has loaded, so it is ignored then.
     expect(
       chessCom.timeClass(load("chesscom-skeleton.html"), "/game/live/123"),

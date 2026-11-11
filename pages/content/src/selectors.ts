@@ -82,6 +82,7 @@ const CC_GAME_OVER = [
 ];
 /** Where the rating beside a name has lived across Chess.com redesigns. */
 const CC_RATING = [
+  '[data-user-block-part="rating"]',
   '[data-cy="user-tagline-rating"]',
   '[data-test-element="user-tagline-rating"]',
   ".user-tagline-rating",

@@ -86,7 +86,7 @@ The fixtures:
 | `lichess-live.html` | Captured from a Lichess game in progress |
 | `chesscom-finished.html` | Captured from a finished Chess.com game, logged out |
 | `chesscom-skeleton.html` | Captured from a Chess.com game page before its data had loaded |
-| `chesscom-live.html` | The finished-game capture with the end-of-game parts removed by hand. Chess.com asks visitors to sign up before showing a game in progress, so this one is not a direct capture; replace it with one when you can. |
+| `chesscom-live.html` | Captured from a Chess.com daily game in progress, logged out; usernames and ratings replaced with placeholders |
 
 ## Development
 
