@@ -133,7 +133,7 @@ export interface ChessComPlayerData {
 export async function fetchChessComProfile(
   username: string
 ): Promise<ChessComProfile> {
-  const url = `https://api.chess.com/pub/player/${username}`;
+  const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}`;
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -148,7 +148,7 @@ export async function fetchChessComProfile(
 export async function fetchChessComStats(
   username: string
 ): Promise<ChessComStats> {
-  const url = `https://api.chess.com/pub/player/${username}/stats`;
+  const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/stats`;
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -163,7 +163,7 @@ export async function fetchChessComStats(
 export async function fetchChessComArchives(
   username: string
 ): Promise<string[]> {
-  const url = `https://api.chess.com/pub/player/${username}/games/archives`;
+  const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games/archives`;
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -179,6 +179,9 @@ export async function fetchChessComArchives(
 export async function fetchChessComArchiveGames(
   archiveUrl: string
 ): Promise<ChessComGame[]> {
+  if (new URL(archiveUrl).origin !== 'https://api.chess.com') {
+    throw new Error(`Refusing to fetch non-chess.com archive URL: ${archiveUrl}`);
+  }
   const response = await fetch(archiveUrl);
 
   if (!response.ok) {
